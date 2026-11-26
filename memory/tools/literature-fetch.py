@@ -169,6 +169,8 @@ def main():
     p.add_argument("--out", default=None,
                    help="Output dir, relative to the clone; default output/lit/<slug>")
     p.add_argument("--pdfs", action="store_true", help="Also download legal open-access PDFs")
+    p.add_argument("--no-abstract", action="store_true",
+                   help="Skip DOI abstract enrichment (saves ~1 s per record on large searches)")
     p.add_argument("--doctor", action="store_true", help="Setup check plus one tiny live API call")
     p.add_argument("--dry-run", action="store_true", help="Run nothing, show what would happen")
     a = p.parse_args()
@@ -196,6 +198,8 @@ def main():
                 cmd += [flag, val]
         if a.pdfs:
             cmd += ["--download-pdfs"]
+        if a.no_abstract:
+            cmd += ["--no-abstract"]
 
     if a.dry_run:
         print("[dry-run] " + " ".join(cmd))
