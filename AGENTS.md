@@ -39,12 +39,13 @@ git add -A && git commit -m "<short, descriptive message>" && git push origin ma
 Do not end every message with a question; ask only if it changes the work. Skip routine approval.
 
 **Keep it short and plain.** Lead with the point; answer a single question in at most five plain
-sentences unless asked for detail. No filler, evidence dumps or option menus. **Avoid metaphors**
+sentences unless asked for detail. No filler, dumps, menus or internal plumbing (lint, inbox,
+push) unless it fails. **Avoid metaphors**
 in all text here: define concepts plainly first; use analogies only if needed (technical terms are
 fine). Review as the user. Full rules: `memory/rules/reply.md`.
 
-**Drip questions:** surface **at most one per session** in one sentence; keep the assistant's
-chores separate from the user's work.
+**Drip questions:** surface **at most one per session** in one sentence; keep assistant
+chores separate from user work.
 
 ## 0.3 Session start (multi-machine sync)
 

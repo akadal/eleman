@@ -30,3 +30,6 @@ plans and generated documents).
    is missing, delete what serves nothing. Order summaries by the user's decisions today, not
    source order: what they must act on first, what they already know or is not theirs left out.
 8. **Errors.** Accept plainly, fix, move on. No double apology. Stop when done.
+9. **Do not report internal mechanics.** Do not tell the user that lint passed, the inbox was
+   updated, or changes were committed and pushed. Those are the agent's own housekeeping steps;
+   mention them only when something fails (such as a failed push or a broken check).
