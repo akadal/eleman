@@ -1,4 +1,10 @@
-<h1 align="center">eleman</h1>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/eleman-horizontal-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/eleman-horizontal-light.svg">
+    <img alt="eleman" src="docs/assets/eleman-horizontal-dark.svg" width="260">
+  </picture>
+</p>
 
 <p align="center"><strong>Not intelligence. Memory.</strong></p>
 
@@ -9,9 +15,9 @@
 <p align="center"><a href="https://eleman.akadal.tr">eleman.akadal.tr</a> · <a href="https://eleman.akadal.tr/tr/">Türkçe</a></p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-blue.svg"></a>
-  <img alt="stdlib only" src="https://img.shields.io/badge/dependencies-none-brightgreen.svg">
-  <img alt="works with any agent" src="https://img.shields.io/badge/harness-agent--agnostic-8a2be2.svg">
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-262930?style=flat-square&labelColor=0C0D10"></a>
+  <img alt="stdlib only" src="https://img.shields.io/badge/dependencies-none-262930?style=flat-square&labelColor=0C0D10">
+  <img alt="works with any agent" src="https://img.shields.io/badge/harness-agent--agnostic-F0A43A?style=flat-square&labelColor=0C0D10">
   <a href="https://doi.org/10.5281/zenodo.23975338"><img alt="DOI" src="https://zenodo.org/badge/DOI/10.5281/zenodo.23975338.svg"></a>
 </p>
 
