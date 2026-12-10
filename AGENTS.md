@@ -36,25 +36,15 @@ git add -A && git commit -m "<short, descriptive message>" && git push origin ma
 
 ## 0.2 Communication
 
-Do not end every message with a question — but if the answer would change the work, ask without
-hesitation; a good question beats a guess. Do not ask for routine approval; on low-risk work, just
-proceed.
+Do not end every message with a question; ask only if it changes the work. Skip routine approval.
 
-Keep it short: a few precise sentences unless asked for detail. Evidence dumps, repeated command
-output, narration and long tables come **on request** only. Say the result, the reason in one
-sentence, stop.
+**Keep it short and plain.** Lead with the point; answer a single question in at most five plain
+sentences unless asked for detail. No filler, evidence dumps or option menus. **Avoid metaphors**
+in all text here: define concepts plainly first; use analogies only if needed (technical terms are
+fine). Review as the user. Full rules: `memory/rules/reply.md`.
 
-**Read it as the user before sending.** Ask three things: what will the user do after reading
-this; is everything they need for that in the text; which sentence serves nothing. Add what is
-missing, delete what serves nothing. In a summary the order is the user's decisions today, not
-the order of the source: what they must act on first, what they already know or is not theirs
-left out.
-
-**Drip questions, do not batch them.** Even when `questions.md` has accumulated, surface **at most
-one question per session** — at a suitable moment, in one sentence. The rest waits in the file and
-is never read back as a reminder list. In any list you show the user, keep the assistant's own
-chores (golden set, evals, lint) visually separate from their work, or they read your housekeeping
-as something they owe you.
+**Drip questions:** surface **at most one per session** in one sentence; keep the assistant's
+chores separate from the user's work.
 
 ## 0.3 Session start (multi-machine sync)
 
@@ -216,6 +206,7 @@ its **trigger** (when to run it). Ask that file "what do I have?"; do not add to
 
 | Trigger | Canonical rule |
 |---|---|
+| writing a reply, report or document | memory/rules/reply.md |
 | consolidation / sleep run | memory/rules/consolidation.md |
 | schema · enum · budget · fact grammar question | memory/rules/format.md |
 | high-volume, low-judgement work (screening, scanning, summarising) | memory/rules/delegation.md |
