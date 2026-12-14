@@ -18,7 +18,8 @@ Privacy (invariant #9, docs/DESIGN.md §7): embedding is local only, there is no
 this code, the Ollama address must be this machine and system proxies are bypassed. The index is
 derived (`memory/.index/`, gitignored), refreshed incrementally by per-file content hash, and
 deleting it is always legitimate. Without Ollama it falls back to lexical retrieval and says so;
-that path scored lower in the benchmark.
+that path needs no dependency (SQLite FTS5 ships with Python) but scored below vectors in the
+benchmark (2026-12-14: 25 against 32 of 50).
 
 Usage:
   python3 memory/tools/memory-recall.py "What is Alex's thesis about?"
@@ -35,6 +36,7 @@ import math
 import operator
 import os
 import re
+import sqlite3
 import sys
 import time
 import unicodedata
@@ -241,10 +243,60 @@ def _stems(text: str) -> list[str]:
     return [t[:5] for t in re.findall(r"[a-z0-9]+", a) if len(t) >= 3]
 
 
+RRF_K, RANK_DEPTH = 60, 50
+
+
+def _fold(text: str) -> str:
+    return unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode().lower()
+
+
 def lexical_retrieve(question: str, k: int) -> list[dict]:
-    """Fallback without Ollama: rare words weigh more, a word in the path earns a bonus (the first
-    stage of oh-my-pi's find tool). Weaker than vectors in the benchmark; it exists so the tool
-    still works."""
+    """Fallback without Ollama: the chunks go into two SQLite FTS5 tables. The word table is
+    queried with the first five letters of each question word plus a wildcard (studen* finds
+    student, students); the trigram table looks for the whole word anywhere in the text, so a
+    word inside a longer token still matches. The two rankings are fused with Reciprocal Rank
+    Fusion: each chunk earns 1/(60 + rank) per list, summed.
+
+    Why [2026-12-14, measured]: the design comes from mksglu/context-mode's search (licensed
+    ELv2; no code taken, written from scratch). On the original deployment's 50-question
+    benchmark (day-100 snapshot, gemma3:4b answering once from five chunks) the previous selector
+    scored 20, this design 25, while handing the model a third less text. A hand-made wildcard
+    pattern search (first two letters fixed, then the consonants with short gaps) scored 23. The
+    decision rule (at least 3 more correct) was written before the run.
+    No dependency: sqlite3 ships with Python. A SQLite without FTS5 or the trigram tokenizer
+    (before 3.34) falls back to the previous selector."""
+    chunks = [(r, c) for r, p in files().items()
+              for c in chunk(p.read_text(encoding="utf-8", errors="ignore"))]
+    words = list(dict.fromkeys(t for t in re.findall(r"[a-z0-9]+", _fold(question)) if len(t) >= 3))
+    if not words:
+        return []
+    try:
+        db = sqlite3.connect(":memory:")
+        db.execute("CREATE VIRTUAL TABLE w USING fts5(body, tokenize='unicode61')")
+        db.execute("CREATE VIRTUAL TABLE t USING fts5(body, tokenize='trigram')")
+    except sqlite3.OperationalError:
+        return _old_lexical_retrieve(question, k)
+    rows = [(i + 1, _fold(c)) for i, (_, c) in enumerate(chunks)]
+    db.executemany("INSERT INTO w(rowid, body) VALUES (?, ?)", rows)
+    db.executemany("INSERT INTO t(rowid, body) VALUES (?, ?)", rows)
+
+    def ranked(table: str, expr: str) -> list[int]:
+        q = f"SELECT rowid FROM {table} WHERE {table} MATCH ? ORDER BY bm25({table}) LIMIT {RANK_DEPTH}"
+        return [r[0] - 1 for r in db.execute(q, (expr,))]
+
+    score: dict[int, float] = {}
+    for ranking in (ranked("w", " OR ".join(f'"{w[:5]}"*' for w in words)),
+                    ranked("t", " OR ".join(f'"{w}"' for w in words))):
+        for rank, i in enumerate(ranking):
+            score[i] = score.get(i, 0.0) + 1.0 / (RRF_K + rank + 1)
+    db.close()
+    top = sorted(score.items(), key=lambda x: (-x[1], x[0]))[:k]
+    return [{"path": chunks[i][0], "text": chunks[i][1], "score": round(s * 1000, 1)} for i, s in top]
+
+
+def _old_lexical_retrieve(question: str, k: int) -> list[dict]:
+    """The fallback until 2026-12-14, now only for a SQLite without FTS5: rare words weigh more,
+    a word in the path earns a bonus (the first stage of oh-my-pi's find tool)."""
     chunks = [(r, c) for r, p in files().items()
               for c in chunk(p.read_text(encoding="utf-8", errors="ignore"))]
     counts = [Counter(_stems(c)) for _, c in chunks]
@@ -310,7 +362,7 @@ def main() -> int:
     if vectors:
         chunks = vector_retrieve(question, a.k)
     else:
-        warn(f"WARNING: Ollama or {EMBED_MODEL} not available; lexical retrieval (weaker in the benchmark).")
+        warn(f"WARNING: Ollama or {EMBED_MODEL} not available; lexical retrieval (no dependency, weaker than vectors in the benchmark).")
         chunks = lexical_retrieve(question, a.k)
     if a.answer:
         if not vectors:
