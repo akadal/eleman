@@ -168,7 +168,7 @@ does:
 
 ## Compatibility
 
-Anything that reads `AGENTS.md` (or `CLAUDE.md`, which points at it) and can read and write files.
+Anything that reads `AGENTS.md` (or `CLAUDE.md`, which loads it) and can read and write files.
 It has no dependency on any one vendor's memory feature, MCP server or plugin system — that is
 deliberate, so that the same repository works from a different machine with a different assistant
 tomorrow.
