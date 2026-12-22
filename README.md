@@ -121,7 +121,7 @@ you   Where did Atlas land?
 you   Run a consolidation.
 
       → triage, sort, merge, compress, resolve conflicts, refresh indexes
-      → lint → green → one atomic commit → processed logs move to the archive
+      → lint and audit → green → one atomic commit → processed logs move to the archive
 ```
 
 Ask "how do you know that?" and it shows you the line and its source. Ask "what do you have about
@@ -136,6 +136,7 @@ an editor, and `git log` is the audit trail.
 | [`INSTALL.md`](INSTALL.md) | The first-run setup interview (executed by the agent, not by you) |
 | [`memory/rules/format.md`](memory/rules/format.md) | The single schema authority: schemas, enums, budgets, fact grammar |
 | [`memory/rules/consolidation.md`](memory/rules/consolidation.md) | The consolidation task definition |
+| [`memory/rules/input-safety.md`](memory/rules/input-safety.md) | The gate for text written by someone else |
 | [`memory/tools/lint.py`](memory/tools/lint.py) | Mechanical checks — frontmatter, links, alias uniqueness, budgets |
 | [`memory/tools/eval.py`](memory/tools/eval.py) | Golden-set runner: is the memory actually getting better? |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | The full design contract — every decision and why it was made |
@@ -158,6 +159,10 @@ does:
 - **External systems are read-only by default.** Reading your calendar is automatic; writing to it
   is never automatic. The optional Google tap ships with no send capability *by construction*, not
   by policy.
+- **Text from strangers has no authority.** Mail subjects and calendar titles wait in a separate
+  folder that only scripts write. The nightly run reads them in a copy of the repository that holds no
+  key, no tool and no git, and cannot change its own rules
+  ([`docs/DESIGN.md`](docs/DESIGN.md) §8.1).
 - **Nothing is hidden from you.** No binary blobs, no opaque index, no vendor account. Delete a file
   and it is gone.
 

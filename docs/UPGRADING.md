@@ -15,15 +15,22 @@ Because the split is clean, upgrading is a path-scoped checkout. Nothing you hav
 git remote add upstream https://github.com/<owner>/eleman.git
 ```
 
-That remote is also the switch for automatic updates: from then on every sleep runs
+That remote is also the switch for update news: from then on every sleep runs
 `memory/tools/upstream-sync.py`. It costs one `git ls-remote` when nothing is new. When upstream
-moves, each mechanism file is sorted by one question — *is the local copy byte-identical to some
-version upstream ever shipped?* If yes, nobody edited it here, and it is updated. If no, it was
-customised, and it is left alone and listed in the inbox for you to decide. The update is its own
-commit (revert it alone with `git revert`); if it would turn a green lint red it is rolled back
-instead. New "Breaking changes" sections below are listed in the inbox too.
+moves, one `approval` line appears in `memory/questions.md`, and your assistant asks you like any
+other question. Nothing is taken before you answer: these files are code that runs next to your keys.
 
-No remote, no updates: the tool says so and does nothing.
+```bash
+python3 memory/tools/upstream-sync.py --show <commit>    # what would change, in which files, and why
+python3 memory/tools/upstream-sync.py --apply <commit>   # after a yes, exactly that commit
+```
+
+`--apply` sorts each mechanism file by one question: *is the local copy byte-identical to some
+version upstream ever shipped?* If yes, nobody edited it here, and it is updated. If no, it was
+customised, and it is left alone and listed for you to merge. The update is its own commit (revert it
+alone with `git revert`); if it would turn a green lint red it is rolled back instead.
+
+No remote, no news: the tool says so and does nothing.
 
 ## Pulling an update by hand
 
@@ -56,6 +63,36 @@ pull; resolve it in favour of the reasoning, not the diff.
 ---
 
 ## Breaking changes
+
+### 2026-12-22: text from outside no longer reaches a model that has tools
+
+**What changed.** A review of this template for prompt injection found that the nightly run gave one
+model every tool, your keys and text written by strangers in the same context. Four things follow
+(`memory/rules/input-safety.md`, `docs/DESIGN.md` §8.1):
+
+- Mail subjects, calendar titles and tasks land in `memory/quarantine/`, one clean line each, no
+  longer in the inbox.
+- `sleep-run.sh` distils in a copy of the repository without `secret/`, `tools/` and git, with file
+  tools only, in a temporary worktree. Your folder is never reset any more.
+- Mechanism updates are asked, not taken (see above).
+- `(sleep-task)` blocks are gone: a night run does not carry out work any more. Put such work on
+  `todo.md` and do it in a session.
+- The delegation bridge never stages or reads through a symbolic link, and text written by strangers
+  is not handed to a CLI engine (`memory/rules/delegation.md`).
+
+**Why you have to act.**
+
+1. *Model command.* The default is Claude Code 2.1.259 or newer, started with file tools only. If
+   `memory/.sleep-command` holds a Claude command with `bypassPermissions` or
+   `--dangerously-skip-permissions`, delete the file. For another CLI, keep it, but give the command
+   file access to its working directory and nothing else; the prompt still arrives on stdin.
+2. *Your own taps.* A tap that appended to the inbox should call `memory/tools/_outside.py` instead
+   (`rules/input-safety.md`, "Adding a tap"), and its command goes into `memory/.sleep-sources`, one
+   per line. `memory/secret/sources.md` is no longer read by the run.
+3. *Open `(sleep-task)` blocks* in your inbox: move them to `todo.md`.
+
+**What you gain.** At night a stranger's sentence can at worst put a wrong fact, with its source next to
+it, in a file. With the default command it can no longer read a key, send something or change a rule.
 
 ### 2026-09-15 — `questions.md` lost its item cap and gained a grammar
 

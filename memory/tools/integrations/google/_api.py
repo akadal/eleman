@@ -5,6 +5,7 @@ Credentials live under memory/secret/ and are never written back out of it.
 """
 import json
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -42,7 +43,7 @@ def access_token():
     }).encode()
     try:
         with urllib.request.urlopen(urllib.request.Request(
-                "https://oauth2.googleapis.com/token", data=data)) as r:
+                "https://oauth2.googleapis.com/token", data=data), timeout=60) as r:
             return json.loads(r.read())["access_token"]
     except urllib.error.HTTPError as e:
         try:
@@ -67,9 +68,17 @@ def api(url, token, method="GET", body=None, params=None):
     req.add_header("Authorization", f"Bearer {token}")
     if data:
         req.add_header("Content-Type", "application/json")
-    with urllib.request.urlopen(req) as r:
-        raw = r.read()
-    return json.loads(raw) if raw else {}
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                raw = r.read()
+            return json.loads(raw) if raw else {}
+        except urllib.error.HTTPError:
+            raise
+        except (urllib.error.URLError, ConnectionError, TimeoutError):
+            if method != "GET" or attempt == 2:     # a dropped connection: only a read is safe to repeat
+                raise
+            time.sleep(2 * attempt + 1)
 
 
 def error_message(e):

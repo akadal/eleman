@@ -12,13 +12,15 @@ assistant — an MCP server binds you to one harness.
 | Script | Direction | Notes |
 |---|---|---|
 | `auth.py` | — | One-time OAuth. A human approves it in a browser. |
-| `fetch.py` | read | Upcoming events, open tasks, unread mail → an inbox summary. Runs at step 0 of a consolidation. |
+| `fetch.py` | read | Upcoming events, open tasks, unread mail → one line each in `memory/quarantine/`. The nightly run calls it by itself once `google-token.json` exists. |
 | `write.py` | write | Calendar event, Google Task (create / `task-update` / `task-delete`), or a Gmail **draft** (`--update <id>` fixes an existing draft in place). Nothing happens without `--confirm`. |
 | `drive.py` | read | Search, list and download files from Drive. Read-only scope, no write call. |
 
 `fetch.py` writes summaries, never raw dumps: an event line for the calendar, due date plus title
-for tasks, sender plus subject for mail. Everything it captures goes through the inbox gate like
-any other input, carrying a provenance trace ("from calendar", "from mail").
+for tasks, sender address plus subject for mail. Titles, subjects and names are typed by other
+people, so they do not go to the inbox, which holds your own words. `memory/tools/_outside.py` reduces
+each one to a single clean line and writes it to `memory/quarantine/`
+(`memory/rules/input-safety.md`).
 
 ## The send guarantee
 
@@ -57,9 +59,6 @@ If you review one file in this directory before trusting it, review that one.
    that the app is unverified, and you click through *Advanced → Go to <app> (unsafe)*. Verification
    is about letting *other people* use the app.
 
-5. Record the tap in `memory/secret/sources.md` so consolidation knows to run it (the format is in
-   `memory/secret/README.md`).
-
 Both credential files live under `memory/secret/`, which is gitignored by default.
 
 A refresh token can still die later — you revoke it, six months pass without use, you change your
@@ -72,7 +71,7 @@ account password, or one client accumulates more than 100 tokens for the account
 # a look at the start of a session — prints, writes nothing
 python3 memory/tools/integrations/google/fetch.py --stdout
 
-# step 0 of a consolidation — appends a summary to today's inbox log
+# what the nightly run does: appends one line per item to today's quarantine file
 python3 memory/tools/integrations/google/fetch.py --days 14
 
 # dry run: shows exactly what it would create
@@ -101,7 +100,7 @@ prompt is granted per process, so one session reads the folder and the next gets
 permitted*. Going through the API removes the machine from the equation.
 
 `--stdout` matters more than it looks: without it, a look at the start of every session would pile
-another block into the inbox, and consolidation would keep re-distilling the same calendar.
+another block into quarantine, and consolidation would keep re-distilling the same calendar.
 
 ## Reminders, and why a phone sometimes stays quiet
 
@@ -121,7 +120,7 @@ and Google falls back to your calendar's own default.
 
 ## Writing your own tap
 
-Copy the shape, not the code. A tap is a stdlib script that reads an external source, writes a
-short summary into today's inbox log with a provenance trace, and records where it left off. It
-never writes to `domains/` or `people/` — the write gate applies to integrations exactly as it
-applies to conversations.
+Copy the shape, not the code. A tap is a stdlib script that reads an external source, builds one line
+per item with `_outside.line()`, hands the list to `_outside.quarantine()` and records where it left
+off. Put its command in `memory/.sleep-sources` so the nightly run calls it. It never writes to
+`inbox/`, `domains/` or `people/` (`memory/rules/input-safety.md`, "Adding a tap").

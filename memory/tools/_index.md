@@ -13,27 +13,29 @@ path here must exist. A tool without a trigger dies silently — that is why thi
   the rule files themselves (router/rule) and catches orphan rules and orphan tools.
   **Trigger:** before every consolidation commit; whenever a memory file is edited by hand.
 - `memory/tools/sleep-audit.py` — mechanical quality audit of the consolidation diff: fabrication,
-  loss, bloat, ratchet, L2 integrity, delegated sleep tasks. **Trigger:** during consolidation,
-  after lint and before the commit (the second gate); `--last` to audit a past sleep commit.
+  loss, bloat, ratchet, L2 integrity, addresses seen only in outside text, mechanism changes.
+  **Trigger:** second gate of every run; `--last` to audit a past sleep commit.
 - `memory/tools/sleep-check.sh` — sleep trigger; exit 0 means a run is due. Says "NO SLEEP" while
-  a fresh lock exists. `--nightly`: skips the once-a-day test, so the scheduled run is
-  unconditional (AGENTS.md §6c). **Trigger:** at the start of every session; `--nightly` from
-  `sleep-run.sh`.
-- `memory/tools/sleep-run.sh` — scheduled, unattended sleep runner: pull → due? → lock → harness →
-  release. It does no distilling itself. **Trigger:** a scheduler on **one** machine only.
-- `memory/tools/upstream-sync.py` — takes mechanism updates from the template: files never
-  edited here are updated in their own commit, customised ones are listed in the inbox, lint
-  red rolls it back. No-op without an `upstream` remote. **Trigger:** every sleep (step 0b of
-  `rules/consolidation.md`, and `sleep-run.sh`); `--check` to just look.
+  a fresh lock exists. `--nightly` skips the once-a-day test. **Trigger:** at the start of every
+  session; `--nightly` from `sleep-run.sh`.
+- `memory/tools/sleep-run.sh` — the one way a consolidation runs: pull → due? → temporary worktree →
+  lock → distil → release. **Trigger:** a scheduler on **one** machine; `--force` when the owner
+  asks or `sleep-check.sh` says SLEEP DUE.
+- `memory/tools/sleep-sandbox.py` — called by `sleep-run.sh`: pulls the sources, runs the model in a
+  key-less copy with file tools only, takes back allowed paths, runs both gates, commits. Model
+  command: `memory/.sleep-command`; extra taps: `memory/.sleep-sources`. **Trigger:** never by hand.
+- `memory/tools/_outside.py` — cleans text from outside and writes `memory/quarantine/`
+  (`memory/rules/input-safety.md`). **Trigger:** imported by every tap.
+- `memory/tools/upstream-sync.py` — looks for mechanism updates in the template and asks once in
+  `questions.md`; takes nothing by itself. No-op without an `upstream` remote. **Trigger:** every
+  sleep; `--show <sha>` when the owner asks what is new, `--apply <sha>` after a yes.
 - `memory/tools/question-pick.py` — picks the question of the day by effective due date;
   `--asked` bumps the counter. **Trigger:** session start; immediately after asking (`--asked`).
 - `memory/tools/eval.py` — golden-set runner; logs accuracy, turns and tokens to `eval-log.csv`.
   `kayit`/`record` subcommand logs non-interactively. **Trigger:** whenever the north-star metric
   is measured — after a schema change or a change in distillation behaviour, **and whenever the
-  newest row in `eval-log.csv` is more than 30 days old**. The prose trigger alone does not
-  fire: in the original deployment measurement died silently twice (25 and 35 days), because
-  "did distillation behaviour change?" is a question nobody notices asking. Put the calendar
-  check wherever your health check lives.
+  newest row in `eval-log.csv` is more than 30 days old** (the prose trigger alone does not fire;
+  put the calendar check wherever your health check lives).
 - `memory/tools/session-wrapup.py` — closes a session on purpose: writes the agent's own
   wrap-up to the inbox with a `(wrapup)` trace, runs lint as the gate, commits and pushes. Runs
   no consolidation; stamps the block when other sessions were open at the same time.
@@ -47,8 +49,8 @@ path here must exist. A tool without a trigger dies silently — that is why thi
 
 - `memory/tools/delegate.py` — hands bulk, low-judgement work to an external agent CLI. Roles
   are configuration (`chain`, `backup`; `ASSISTANT_DELEGATE_*` then `memory/delegate.ini`), so no
-  vendor is hardcoded. Never opens the repository root or `secret/`; exit 3 means the chain is
-  exhausted, give the work to the backup. **Trigger:** work that is high in volume and low in
+  vendor is hardcoded. Never opens the repository root, `memory/` whole, `secret/` or a symbolic
+  link; exit 3 means the chain is exhausted, give the work to the backup. **Trigger:** work that is high in volume and low in
   judgement (AGENTS.md section 12).
 
 ## Integrations

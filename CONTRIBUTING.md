@@ -33,7 +33,8 @@ Good contributions usually look like one of these:
 - A clearer instruction in `AGENTS.md` or `INSTALL.md` where an agent reliably does the wrong thing.
   Say which agent and what it did.
 - A new integration under `memory/tools/integrations/`, self-contained, stdlib-only, read-only by
-  default, with no send capability unless the user asks for it explicitly.
+  default, with no send capability unless the user asks for it explicitly. A read tap writes through
+  `memory/tools/_outside.py` into `memory/quarantine/`, never into the inbox.
 
 ## Constraints that are not up for negotiation
 
@@ -41,6 +42,8 @@ Good contributions usually look like one of these:
   clone this on a machine with nothing but Python and start using it.
 - **Harness-agnostic.** No dependency on one vendor's memory feature, MCP server or plugin format.
   The same repository has to work tomorrow from a different machine with a different assistant.
+- **A model that reads outside text has no authority.** No unattended run may combine text written by
+  strangers with tools, keys or the mechanism files (`memory/rules/input-safety.md`).
 - **The schema authority is one file.** If you change a schema, an enum or a budget, change
   `memory/rules/format.md` — and let `lint.py` read it from there. A rule that is written in two
   places is a rule that will disagree with itself.

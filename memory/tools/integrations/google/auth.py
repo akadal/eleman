@@ -108,7 +108,7 @@ def exchange_and_store(cid, csec, redirect, code, verifier):
         "code_verifier": verifier,
     }).encode()
     with urllib.request.urlopen(urllib.request.Request(
-            "https://oauth2.googleapis.com/token", data=data)) as r:
+            "https://oauth2.googleapis.com/token", data=data), timeout=60) as r:
         tok = json.loads(r.read())
     if "refresh_token" not in tok:
         sys.exit("ERROR: no refresh_token came back. Remove this app's access in your Google "

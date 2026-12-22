@@ -10,26 +10,15 @@ This folder sits **outside** the memory core (docs/DESIGN.md §8, the binary mod
 ## What goes here
 
 - Credentials, account notes, recovery codes — anything you would not want in a distilled summary.
-- `sources.md` — the definitions and keys for external read taps (see below).
+- Keys for external read taps (see below).
 - `.env` copies from your projects.
 
-## `sources.md` — external read taps
+## Keys for external read taps
 
-The source-pull step at the start of a consolidation is the only thing that reads this file.
-Consolidation and embedding never do. A key only ever travels to its own service's API.
-
-```markdown
-# sources.md
-
-## google
-tap: memory/tools/integrations/google
-last_fetch: 2026-03-14
-
-## some-other-service
-token: <token>
-board_id: <id>
-last_fetch: 2026-03-10
-```
+One file per service, named after it (`google-token.json`, `some-service.json`); the owner writes them
+with `memory/tools/secret-put.py`. Only the tap of that service reads its file, and a key only ever
+travels to its own service's API. Consolidation and embedding never see this folder: the distilling
+model works in a copy of the repository that does not contain it.
 
 ## Should this folder be in git?
 

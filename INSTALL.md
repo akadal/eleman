@@ -39,7 +39,7 @@ Then verify three things, and stop to resolve anything that fails:
    at the project this was copied from, tell them: they need their own repository, because
    everything they say from here on gets committed and pushed to it. Do not continue until it is
    fixed. (`gh repo create <name> --private --source=. --remote=origin` is one way.) Then keep
-   the template as `upstream`, so every sleep can take mechanism updates
+   the template as `upstream`, so every sleep can tell them about mechanism updates
    (`docs/UPGRADING.md`): `git remote add upstream <template URL>`. For a "Use this template"
    copy, `gh repo view --json templateRepository` names it.
 2. **The repository is private.** If you can check (`gh repo view --json isPrivate -q .isPrivate`),
@@ -163,7 +163,10 @@ Close with a short message, not a manual. It needs to carry four things:
    never decide where something goes.
 2. **Consolidation is the distillation step.** Say "run a consolidation" (or `/sleep`, if their
    harness has slash commands) and everything in the inbox gets sorted, merged, compressed and
-   committed. It also happens on its own if the inbox has been sitting for more than a day.
+   committed. It also happens on its own if the inbox has been sitting for more than a day. The model
+   that does it is started by a script (`memory/tools/sleep-run.sh`): Claude Code 2.1.259 or newer
+   by default, any other CLI through `memory/.sleep-command`
+   (`memory/rules/input-safety.md`, "What remains").
 3. **Everything is theirs, in plain markdown, in git.** Nothing is hidden. "What do you know about
    me?" is answerable at any time, and so is "where did you get that?".
 4. **Optional extras exist, and they can wait**: external read taps

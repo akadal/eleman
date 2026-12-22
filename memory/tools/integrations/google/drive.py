@@ -67,7 +67,7 @@ def download(token, dest, record):
                  "this tool only downloads uploaded files.")
     req = urllib.request.Request(f"{API}/{record['id']}?alt=media")
     req.add_header("Authorization", f"Bearer {token}")
-    with urllib.request.urlopen(req) as r:
+    with urllib.request.urlopen(req, timeout=60) as r:
         data = r.read()
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)

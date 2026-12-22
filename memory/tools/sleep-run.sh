@@ -1,18 +1,23 @@
 #!/bin/sh
-# sleep-run.sh — unattended consolidation runner (AGENTS.md §6).
+# sleep-run.sh — consolidation runner: nightly, opportunistic and by hand (AGENTS.md §6).
 #
 # WHY: the opportunistic trigger ties consolidation to opening a session. Skip a few days and the
 # inbox piles up; open two machines on the same day and both start consolidating the same inbox —
 # the same logs get distilled twice and the archive moves collide. A scheduler pins the trigger to
 # a fixed hour, and a lock pins it to one machine at a time.
 #
-# This script does NO distilling. The rules stay in AGENTS.md and rules/consolidation.md; all that
-# lives here is the lock plus one harness call. The harness command is swappable, so the multi-AI
-# rule holds: point `memory/.sleep-command` at whichever CLI you use.
+# This script does NO distilling and calls no model: it syncs, asks whether a run is due, takes the
+# lock and hands over to sleep-sandbox.py. The rules live in rules/consolidation.md and
+# rules/input-safety.md.
+#
+# SEPARATE TREE: the lock, the commits and any roll-back happen in a temporary git worktree. If the
+# run fails, that tree is deleted. `reset --hard` never runs in the owner's folder, so work left
+# half-finished in an open session survives the night.
 #
 # Lock: the repo is multi-machine and git is the only shared channel. `memory/.sleep-lock` is
 # committed and pushed when a run starts and deleted when it ends; a lock older than 2 hours is
-# treated as a crashed run and taken over.
+# treated as a crashed run and taken over. Only the run that took a lock releases it, and a run whose
+# lock was taken over publishes nothing.
 #
 # Schedule it on ONE machine only — the one that is usually powered on. Every other machine keeps
 # the opportunistic trigger. Duplicating the schedule turns the collision into a nightly event.
@@ -24,13 +29,14 @@
 # scheduled process — log the CLI in once, or the nightly run fails on authentication.
 #
 # Usage: sh memory/tools/sleep-run.sh [--dry-run] [--force]
-# Exit:  0 = ran / not due · 1 = another machine is consolidating · 2 = error
+#   --force: do not ask whether a run is due (by hand, or the opportunistic trigger)
+# Exit:  0 = ran / not due · 1 = another machine is consolidating · 2 = error, the logs are still there
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd) || exit 2
 cd "$ROOT" || exit 2
 
 LOCK="memory/.sleep-lock"
-STATE="memory/tools/.state"
+STATE="$ROOT/memory/tools/.state"
 LOG="$STATE/sleep-run.log"
 STALE=7200                       # 2h: a lock older than this belongs to a crashed run
 MACHINE=$(cat memory/.machine 2>/dev/null || hostname)
@@ -45,47 +51,20 @@ for a in "$@"; do
 done
 
 mkdir -p "$STATE"
-log() { echo "$(date '+%F %T') $*" >> "$LOG"; [ -n "$DRY" ] && echo "$*"; return 0; }
-
-# Harness command, per machine. Reads the prompt on stdin, writes plain text to stdout.
-# Priority: ASSISTANT_SLEEP_COMMAND > memory/.sleep-command (gitignored) > default.
-sleep_command() {
-  [ -n "${ASSISTANT_SLEEP_COMMAND:-}" ] && { echo "$ASSISTANT_SLEEP_COMMAND"; return; }
-  [ -s memory/.sleep-command ] && { head -1 memory/.sleep-command; return; }
-  echo "claude -p --permission-mode bypassPermissions --output-format text"
-}
-
-PROMPT='This is a scheduled, unattended consolidation run (AGENTS.md §6). Nobody is watching.
-The lock is held, git pull has run and the trigger has been verified — do not repeat those checks.
-Read memory/rules/consolidation.md and run the consolidation end to end: source pull,
-pre-sleep checkpoint, the LLM pass (triage · sort · merge · COMPRESS · resolve conflicts ·
-refresh the indexes and state.md · sweep todo.md), move processed logs into
-memory/archive/inbox/. TWO GATES BEFORE COMMITTING: python3 memory/tools/lint.py AND
-python3 memory/tools/sleep-audit.py — no commit until both are green. If the audit is red, fix
-the finding (RATCHET/BLOAT = compress that file or move its detail under
-memory/archive/<domain>/YYYY/; FABRICATION/LOSS = show the source or put the line back) and run it
-once more. If it is still red, git reset --hard pre-sleep, commit nothing, and say why in the
-summary. Then one atomic commit, git push origin main.
-If the inbox holds a block tagged (sleep-task), DO that job (see "Sleep tasks" in
-consolidation.md) and append its outcome to the inbox as one (sleep-task-result) line;
-failure is an outcome too.
-Do NOT apply anything behind an approval gate (merging entities, aliases, unsourced removals, a new
-domain) — write it into memory/questions.md and carry on. Leave memory/.sleep-lock alone.
-Ask nothing, wait for no approval. Print a one-paragraph summary when you are done.'
+log() { echo "$(date '+%F %T') $*" >> "$LOG"; echo "$*"; return 0; }
 
 # --- 1. be current --------------------------------------------------------
 # --ff-only alone is not enough. Across several machines a failed push leaves an
 # orphan commit behind and the branch diverges; --ff-only then says "Not possible to
 # fast-forward" and gives up, so sleep would never run again on that machine. Our
 # commits are append-only markdown on a single branch, so rebasing is safe.
-if ! git pull --ff-only origin main >/dev/null 2>&1; then
-  if ! git pull --rebase --autostash origin main >/dev/null 2>&1; then
-    git rebase --abort >/dev/null 2>&1
-    log "ERROR pull failed (real conflict or no network) — run aborted"
-    exit 2
-  fi
-  log "branch had diverged; rebased onto origin/main"
-fi
+sync_repo() {
+  git pull -q --ff-only origin main >/dev/null 2>&1 && return 0
+  git pull -q --rebase --autostash origin main >/dev/null 2>&1 && return 0
+  git rebase --abort >/dev/null 2>&1
+  return 1
+}
+sync_repo || { log "ERROR pull failed (real conflict or no network) — run aborted"; exit 2; }
 
 # --- 2. is it due ---------------------------------------------------------
 if [ -z "$FORCE" ]; then
@@ -95,63 +74,82 @@ if [ -z "$FORCE" ]; then
 else
   log "trigger: --force"
 fi
-
-# --- 3. lock --------------------------------------------------------------
-if [ -f "$LOCK" ]; then
-  L_MACHINE=$(sed -n 's/^machine=//p' "$LOCK")
-  L_EPOCH=$(sed -n 's/^epoch=//p' "$LOCK")
-  AGE=$(( $(date +%s) - ${L_EPOCH:-0} ))
-  if [ "$AGE" -lt "$STALE" ]; then
-    log "STOP: $L_MACHINE is consolidating (started ${AGE}s ago) — run skipped"
-    exit 1
-  fi
-  log "WARN $L_MACHINE lock is stale (${AGE}s) — taking over"
-fi
-
 if [ -n "$DRY" ]; then
-  log "dry run: no lock taken, harness not called"
-  log "command would be: $(sleep_command)"
+  log "dry run: no lock taken, no model called"
   exit 0
 fi
-
-printf 'machine=%s\nstarted=%s\nepoch=%s\n' "$MACHINE" "$(date '+%F %T %z')" "$(date +%s)" > "$LOCK"
-git add "$LOCK" >/dev/null 2>&1
-git commit -q -m "sleep lock: $MACHINE" >/dev/null 2>&1
-if ! git push -q origin main >/dev/null 2>&1; then
-  # Race: someone pushed in between. Back off and look again.
-  git reset --hard HEAD~1 >/dev/null 2>&1
-  git pull --ff-only origin main >/dev/null 2>&1     || git pull --rebase --autostash origin main >/dev/null 2>&1     || git rebase --abort >/dev/null 2>&1
-  if [ -f "$LOCK" ]; then
-    log "STOP: lost the race to $(sed -n 's/^machine=//p' "$LOCK")"
-    exit 1
-  fi
-  log "ERROR could not push the lock — run aborted"
-  exit 2
+if [ -n "$(git log --oneline origin/main..HEAD 2>/dev/null)" ]; then
+  git push -q origin main >/dev/null 2>&1 || { log "ERROR a waiting commit could not be pushed — run aborted"; exit 2; }
 fi
 
-release() {
-  git pull --ff-only origin main >/dev/null 2>&1     || git pull --rebase --autostash origin main >/dev/null 2>&1     || git rebase --abort >/dev/null 2>&1
-  [ -f "$LOCK" ] || return 0
-  rm -f "$LOCK"
-  git add -A -- "$LOCK" >/dev/null 2>&1
-  git commit -q -m "sleep lock released: $MACHINE" >/dev/null 2>&1
-  git push -q origin main >/dev/null 2>&1 || log "WARN could not push the lock release"
-}
-trap release EXIT INT TERM
+# --- 3. temporary tree and lock -------------------------------------------
+TMP_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/sleep-tree.XXXXXX") || exit 2
+TREE="$TMP_ROOT/repo"
+if ! git worktree add -q --detach "$TREE" origin/main >> "$LOG" 2>&1; then
+  log "ERROR could not open a temporary worktree"
+  rm -rf "$TMP_ROOT"
+  exit 2
+fi
+[ -f memory/.machine ] && cp memory/.machine "$TREE/memory/.machine"
+LOCKED=""
+EPOCH=$(date +%s)
+export ASSISTANT_SLEEP_LOCK="$EPOCH"    # sleep-sandbox.py checks before publishing that the lock is still ours
 
-# --- 4. upstream mechanism updates (no-op without an `upstream` remote) ----
-# Before the harness, so tonight's run already reads the updated rules and the inbox note.
+release() {
+  for _ in 1 2 3; do
+    git fetch -q origin main && git reset -q --hard origin/main
+    grep -qx "epoch=$EPOCH" "$LOCK" 2>/dev/null || return 0
+    git rm -q -f "$LOCK" && git commit -q -m "sleep lock released: $MACHINE" \
+      && git push -q origin HEAD:main && return 0
+    sleep 3
+  done
+  return 1
+}
+finish() {
+  if [ -n "$LOCKED" ]; then
+    cd "$TREE" && release >/dev/null 2>&1 || log "WARN could not push the lock release"
+  fi
+  cd "$ROOT" || exit 2
+  git worktree remove --force "$TREE" >/dev/null 2>&1
+  rm -rf "$TMP_ROOT"
+  git worktree prune >/dev/null 2>&1
+  sync_repo || log "WARN pull after the run did not work"
+}
+trap finish EXIT
+trap 'exit 2' INT TERM
+
+cd "$TREE" || exit 2
+for _ in 1 2 3; do
+  git fetch -q origin main && git reset -q --hard origin/main || break
+  if [ -f "$LOCK" ]; then
+    L_MACHINE=$(sed -n 's/^machine=//p' "$LOCK")
+    L_EPOCH=$(sed -n 's/^epoch=\([0-9]\{1,12\}\)$/\1/p' "$LOCK")   # digits only: the shell evaluates this
+    AGE=$(( $(date +%s) - ${L_EPOCH:-0} ))
+    if [ "$AGE" -lt "$STALE" ]; then
+      log "STOP: $L_MACHINE is consolidating (started ${AGE}s ago) — run skipped"
+      exit 1
+    fi
+    log "WARN $L_MACHINE lock is stale (${AGE}s) — taking over"
+  fi
+  printf 'machine=%s\nstarted=%s\nepoch=%s\n' "$MACHINE" "$(date '+%F %T %z')" "$EPOCH" > "$LOCK"
+  git add -f "$LOCK" >/dev/null 2>&1
+  git commit -q -m "sleep lock: $MACHINE" >/dev/null 2>&1
+  # A failed push means someone pushed in between: look again, and stop if the lock is theirs.
+  git push -q origin HEAD:main >/dev/null 2>&1 && { LOCKED=1; break; }
+done
+[ -n "$LOCKED" ] || { log "ERROR could not push the lock — run aborted"; exit 2; }
+
+# --- 4. a newer template? -------------------------------------------------
+# It only asks the owner in questions.md; code from upstream never runs unattended.
 python3 memory/tools/upstream-sync.py >> "$LOG" 2>&1 || log "WARN upstream-sync failed — consolidation goes on"
 
-# --- 5. harness pass ------------------------------------------------------
+# --- 5. distil ------------------------------------------------------------
 log "consolidation starting ($MACHINE)"
-COMMAND=$(sleep_command)
-# If your harness runs session hooks, guard them so this nested call does not re-trigger them.
-printf '%s' "$PROMPT" | sh -c "$COMMAND" >> "$LOG" 2>&1
+python3 memory/tools/sleep-sandbox.py --home "$ROOT" >> "$LOG" 2>&1
 CODE=$?
 if [ "$CODE" -eq 0 ]; then
   log "consolidation finished"
-else
-  log "ERROR consolidation harness exit $CODE — see the end of this log"
+  exit 0
 fi
-exit 0
+log "ERROR consolidation exit $CODE; the logs are still in place. Details: $LOG"
+exit 2

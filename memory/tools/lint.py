@@ -135,7 +135,7 @@ def rel(path: Path) -> str:
 
 def classify(path: Path) -> str | None:
     """File kind from its path: root | state | questions | todo | index | topic |
-    entity | log | archive | None (not checked)."""
+    entity | log | quarantine | archive | None (not checked)."""
     r = rel(path)
     if r == "AGENTS.md":
         return "router"
@@ -158,6 +158,8 @@ def classify(path: Path) -> str | None:
         return "index" if path.name == "_index.md" else "entity"
     if parts[0] == "inbox":
         return "log"
+    if parts[0] == "quarantine":
+        return "quarantine"
     if parts[0] == "archive":
         return "archive"
     return None  # rules/, tools/, setup/ → not checked
@@ -177,6 +179,8 @@ def expected_id(path: Path) -> str:
 
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# Body grammar of a quarantine file (format.md): a script writes it, free text cannot appear in it.
+QUARANTINE_RE = re.compile(r"^(?:## \d\d:\d\d [a-z0-9-]+|- [a-z]+ · .+|\(nothing worth noting\))$")
 WIKILINK_RE = re.compile(r"\[\[([^\]\|]+)(?:\|[^\]]+)?\]\]")
 FULLPATH_RE = re.compile(r"memory/[\w\-./]+\.md")
 
@@ -256,11 +260,12 @@ def main() -> int:
         fm, body = parse_frontmatter(path)
 
         # --- Rule 1: frontmatter / enums / required fields ---
-        if kind in ("index", "topic", "entity", "log"):
+        if kind in ("index", "topic", "entity", "log", "quarantine"):
             if fm is None:
                 err(f"{r}: no frontmatter (required for type: {kind})")
             else:
-                req = list(required.get(kind, []) or [])
+                schema = "log" if kind == "quarantine" else kind
+                req = list(required.get(schema, []) or [])
                 if kind == "index" and path.parent.parent.name == "domains":
                     req += list(required.get("index_domain_extra", []) or [])
                 for field in req:
@@ -269,11 +274,11 @@ def main() -> int:
                 for field, allowed in enums.items():
                     if field in fm and isinstance(fm[field], str) and fm[field] not in (allowed or []):
                         err(f"{r}: enum violation: {field}={fm[field]!r} (allowed: {allowed})")
-                if "type" in fm and fm["type"] != kind and kind != "index":
+                if "type" in fm and fm["type"] != schema and kind != "index":
                     err(f"{r}: type={fm.get('type')!r} but the location says {kind}")
                 if "updated" in fm and not DATE_RE.match(str(fm["updated"])):
                     err(f"{r}: 'updated' is not YYYY-MM-DD: {fm['updated']!r}")
-                if kind == "log" and "date" in fm and not DATE_RE.match(str(fm["date"])):
+                if schema == "log" and "date" in fm and not DATE_RE.match(str(fm["date"])):
                     err(f"{r}: log 'date' is not YYYY-MM-DD: {fm['date']!r}")
                 eid = expected_id(path)
                 if kind in ("topic", "entity") and fm.get("id") and fm["id"] != eid:
@@ -309,6 +314,13 @@ def main() -> int:
         # reference breaks but cannot be repaired -- repairing it would mean writing to L2.
         # Path checking belongs to the L1 routing surface; in the archive a path is history.
         if kind == "archive":
+            continue
+        # Quarantine is outside text: a path or [[link]] in it is not resolved, or a mail whose
+        # subject says "memory/x.md" could turn lint red and stop the nightly run. Grammar only.
+        if kind == "quarantine":
+            for ln in body.split("\n\n", 2)[-1].splitlines():
+                if ln.strip() and not QUARANTINE_RE.match(ln):
+                    err(f"{r}: malformed quarantine line → {ln[:60]}")
             continue
         routing = linkable_text(text)
         for m in WIKILINK_RE.finditer(routing):

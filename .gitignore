@@ -32,6 +32,8 @@ Thumbs.db
 # Hook/runner state — local to each machine (memory/tools/*.sh)
 memory/tools/.state/
 
-# Sleep harness command — local to each machine (sleep-run.sh, AGENTS.md §6)
+# The distiller's model command and extra read taps. Both run shell commands, so they stay local to
+# each machine: a commit can never plant one (sleep-sandbox.py, memory/rules/input-safety.md)
 memory/.sleep-command
+memory/.sleep-sources
 memory/delegate.ini

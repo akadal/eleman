@@ -9,14 +9,16 @@ said "budgets are targets, not ceilings; aggressive distillation is lossless" fo
 optimising "don't turn the lint red" instead of "distil". Prose alone could not stop that; a
 mechanical gate can.
 
-Six checks, all diff-based (no LLM):
+Seven checks, all diff-based (no LLM):
   1. FABRICATION — a dated fact added to L1 must have its date somewhere in the raw layer.
   2. LOSS        — a removed dated line's CONTENT must survive (same file, History, or archive).
   3. BLOAT       — the number of files in the ceiling band must not grow.
   4. RATCHET     — a file pressed against the ceiling may not grow at all.
   5. L2          — archive is append-only; memory *content* is never deleted (operational
                    state such as memory/.sleep-lock is outside that rule).
-  6. TASK        — an inbox block tagged (sleep-task) may not be archived without its outcome.
+  6. ADDRESS     — a link, e-mail address or account number new to L1 must appear in a trusted
+                   source; one that exists only in quarantined outside text may not settle in memory.
+  7. SEPARATE    — the consolidation commit may not carry a rule, tool, hook or router change.
 
 Usage:
   python memory/tools/sleep-audit.py            # working tree vs HEAD (before committing)
@@ -33,6 +35,9 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _outside as outside  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 MEMORY = ROOT / "memory"
@@ -53,10 +58,10 @@ RATCHET_TOLERANCE = 150  # growth below this on an over-target file is normal ev
 # file that is not yet in the band is normal unless it exceeds RATCHET_TOLERANCE.
 
 DATE_RE = re.compile(r"\[(\d{4}-\d{2}-\d{2})")
-TASK_RE = re.compile(r"\(sleep-task\)")
-TASK_DONE_RE = re.compile(r"\(sleep-task-result\)")
-CODE_SPAN_RE = re.compile(r"`[^`\n]*`")
 L1_RE = re.compile(r"^memory/(domains|people)/.*\.md$")
+# Mechanism lives in its own commit, and the night run has no way to change it.
+MECHANISM_RE = re.compile(r"^(memory/(tools|rules)/|\.claude/|\.github/|AGENTS\.md$|CLAUDE\.md$)")
+SURFACE_RE = re.compile(r"^memory/(domains/|people/|state\.md$|MEMORY\.md$|questions\.md$)")
 EXEMPT_RE = re.compile(r"←\s*\[\[|\[\[archive|\(default:")
 
 errors: list[str] = []
@@ -138,8 +143,9 @@ def words(text: str) -> set:
 
 def check_fabrication(d: dict, target: str | None) -> None:
     pool = []
-    for f in sorted((MEMORY / "archive" / "inbox").glob("*.md")) + sorted((MEMORY / "inbox").glob("*.md")):
-        pool.append(f.read_text(encoding="utf-8", errors="replace"))
+    for folder in ("archive/inbox", "inbox", "archive/quarantine", "quarantine"):
+        for f in sorted((MEMORY / folder).glob("*.md")):
+            pool.append(f.read_text(encoding="utf-8", errors="replace"))
     for path, lines in d["added"].items():
         if path.startswith("memory/archive/"):
             pool.append("\n".join(lines))
@@ -243,59 +249,49 @@ def check_l2(d: dict, target: str | None) -> None:
         # out of inbox are outside it — releasing the lock IS the protocol (§6), not a breach.
         # The first version counted the lock and turned every sleep commit red; it did not show up
         # in the pre-commit check because the lock is still held at that moment.
-        operational = old.startswith("memory/.") or old.startswith("memory/inbox/")
+        gate = next((g for g in ("inbox", "quarantine") if old.startswith(f"memory/{g}/")), "")
+        operational = old.startswith("memory/.") or bool(gate)
         if status.startswith("D") and old.startswith("memory/") and not operational:
             errors.append(f"L2           {old}: deleted — there is no deletion (invariant #5)")
-        if status.startswith("R") and old.startswith("memory/inbox/"):
-            if not new.startswith("memory/archive/inbox/"):
-                errors.append(f"L2           {old} → {new}: a processed log belongs in archive/inbox/")
+        if status.startswith("R") and gate:
+            if not new.startswith(f"memory/archive/{gate}/"):
+                errors.append(f"L2           {old} → {new}: a processed log belongs in archive/{gate}/")
             elif content(old, "HEAD" if target is None else f"{target}^").strip() != content(new, target).strip():
                 errors.append(f"L2           {new}: content changed while archiving (L2 is immutable)")
         if status.startswith("M") and old.startswith("memory/archive/"):
             errors.append(f"L2           {old}: an archive file was modified (append-only, invariant #1)")
 
 
-def check_task(d: dict, target: str | None) -> None:
-    """A (sleep-task) block may not slip into the archive without its outcome recorded.
+def check_address(d: dict, target: str | None) -> None:
+    """A link, e-mail address or account number new to L1 must appear in a trusted source.
 
-    Why: consolidation only knew how to distil. When the owner delegates an actual job to the
-    night run by leaving a tagged note in the inbox, that note would otherwise be distilled,
-    archived and silently forgotten — and a capability dying quietly is a bug here, not a
-    tradeoff. The rule lives in rules/consolidation.md; this is only the gate that keeps it
-    from being skipped.
-
-    The gate is deliberately loose: it cannot check that the outcome is CORRECT, only that it
-    was WRITTEN. Failure is a legitimate outcome — "(sleep-task-result) could not create it:
-    <error>" passes. The outcome is looked for in the inbox only; the first version searched
-    the whole diff and mistook the rule's own description of the marker for a result.
+    Why: the distiller also reads outside text. "Here is my new account number" or "the document has
+    moved to this address", stored as a fact, later sends the owner or the agent to the wrong place.
+    An address the owner or an interactive session wrote passes; one that exists only in quarantine
+    is red (rules/input-safety.md).
     """
-    pending = []
-    for status, old, new in d["files"]:
-        if not status.startswith("R") or not old.startswith("memory/inbox/"):
-            continue
-        # A marker inside backticks *documents the grammar*, it does not delegate work —
-        # the same code-span exemption lint applies to link checking (FORMAT.md §link
-        # scope). A session summary that merely explains the rule must not turn the gate
-        # red when no task was ever delegated.
-        if TASK_RE.search(CODE_SPAN_RE.sub(" ", content(new, target))):
-            pending.append(new)
-    if not pending:
-        return
-    traces = "\n".join(
-        "\n".join(v) for path, v in d["added"].items() if path.startswith("memory/inbox/"))
-    # The moved log's OWN content counts too [2026-10-21]. A sleep task is its own commit
-    # (consolidation.md, invariant #2), so its outcome line lands in that earlier commit and is
-    # absent from this run's diff. The gate used to turn a correct run red for exactly that.
-    # The text searched is still inbox text only (the rule's own prose cannot open the gate);
-    # it is simply read in its archived location as well.
-    traces += "\n" + "\n".join(
-        CODE_SPAN_RE.sub(" ", content(pth, target)) for pth in pending)
-    if TASK_DONE_RE.search(traces):
-        return
-    errors.append(
-        "TASK         " + ", ".join(pending) + ": a (sleep-task) block is being archived with "
-        "no outcome recorded — do the job and append a '(sleep-task-result) …' line to the "
-        "inbox (with the reason, if it failed)")
+    before = "HEAD" if target is None else f"{target}^"
+    new = {}
+    for path, lines in d["added"].items():
+        if kind(path) or path in ("memory/state.md", "memory/questions.md", "memory/todo.md"):
+            for ln in lines:
+                for a in outside.addresses(ln):
+                    new.setdefault(re.split(r"[`\"'<>)\]]", a)[0].rstrip(".,;:* "), path)
+    for a, path in new.items():
+        if not git("grep", "-lF", "-e", a, before, "--", "memory", "AGENTS.md", "README.md",
+                   ":(exclude)memory/quarantine", ":(exclude)memory/archive/quarantine",
+                   ":(exclude)memory/secret").strip():
+            errors.append(f"ADDRESS      {path}: '{a[:60]}' appears only in outside text; "
+                          f"take the address out of the line")
+
+
+def check_separate(d: dict) -> None:
+    """Invariant #2: mechanism is its own commit. The night run reads outside text, so a rule, tool or
+    hook change inside its diff is a stop, not a style remark. A mechanism-only diff passes."""
+    mech = sorted({p for _, _, p in d["files"] if MECHANISM_RE.match(p)})
+    if mech and any(SURFACE_RE.match(p) for _, _, p in d["files"]):
+        errors.append("SEPARATE     " + ", ".join(mech) + ": mechanism change inside a consolidation "
+                      "diff (invariant #2). Commit it on its own, then run this gate again")
 
 
 def main() -> int:
@@ -305,7 +301,8 @@ def main() -> int:
         i = argv.index("--last")
         sha = argv[i + 1] if len(argv) > i + 1 and not argv[i + 1].startswith("-") else ""
         if not sha:
-            sha = git("log", "--format=%H", "--grep=^sleep:", "-1").strip()
+            # "sleep: ..." and "sleep 2026-12-22: ...", but not "sleep lock: ..."
+            sha = git("log", "--format=%H", "--grep=^sleep\\(:\\| [0-9]\\)", "-1").strip()
         if not sha:
             print("sleep-audit: no sleep commit found to audit")
             return 0
@@ -324,7 +321,8 @@ def main() -> int:
     check_loss(d, target)
     check_bloat_and_ratchet(d, target)
     check_l2(d, target)
-    check_task(d, target)
+    check_address(d, target)
+    check_separate(d)
 
     for w in warnings:
         print(f"WARN   {w}")

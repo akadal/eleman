@@ -1,7 +1,7 @@
 #!/bin/sh
 # sleep-check.sh — mechanises the opportunistic consolidation trigger (AGENTS.md §0.3, §6).
 #
-# Rule: if there IS an unprocessed log in the inbox and no consolidation has happened today,
+# Rule: if there IS an unprocessed log in the inbox or quarantine and no consolidation has happened today,
 # run one before starting the real work. The test is "has today been consolidated", not an
 # elapsed-hours threshold: a nightly run fires at a fixed time, so the previous run's own trace
 # lands AFTER that time and an hours threshold can never be met.
@@ -12,7 +12,7 @@
 # --nightly: the scheduled run. The once-a-day test does NOT apply to it: a consolidation that
 # already happened during the day does not cancel the night, because the logs written after it
 # would otherwise sit unprocessed until the following day. Only two things stop a nightly run —
-# nothing to distill (an empty inbox) and another machine already consolidating.
+# nothing to distill (empty inbox and quarantine) and another machine already consolidating.
 #
 # Exit: 0 = a consolidation is due (the reason goes to stdout), 1 = not due.
 
@@ -26,7 +26,7 @@ for a in "$@"; do
   esac
 done
 
-INBOX=$(ls memory/inbox/*.md 2>/dev/null | wc -l | tr -d ' ')
+INBOX=$(ls memory/inbox/*.md memory/quarantine/*.md 2>/dev/null | wc -l | tr -d ' ')
 [ "$INBOX" -eq 0 ] 2>/dev/null && { [ -n "$NIGHTLY" ] && echo "NOT DUE: inbox is empty, nothing to distil"; exit 1; }
 
 # Lock: the repo is multi-machine, so two machines can start consolidating the same inbox — the
@@ -35,7 +35,7 @@ INBOX=$(ls memory/inbox/*.md 2>/dev/null | wc -l | tr -d ' ')
 # than in prose, so every path — manual, opportunistic, scheduled — goes through the same gate.
 LOCK=memory/.sleep-lock
 if [ -f "$LOCK" ]; then
-  L_EPOCH=$(sed -n 's/^epoch=//p' "$LOCK")
+  L_EPOCH=$(sed -n 's/^epoch=\([0-9]\{1,12\}\)$/\1/p' "$LOCK")   # digits only: the shell evaluates this
   AGE=$(( $(date +%s) - ${L_EPOCH:-0} ))
   if [ "$AGE" -lt 7200 ]; then
     echo "NOT DUE: $(sed -n 's/^machine=//p' "$LOCK") is consolidating (lock ${AGE}s old)"
