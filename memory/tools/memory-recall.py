@@ -140,8 +140,25 @@ def ollama_ready() -> bool:
 def embed(texts: list[str]) -> list[list[float]]:
     out = []
     for i in range(0, len(texts), 32):
-        out += _post("/api/embed", {"model": EMBED_MODEL, "input": texts[i:i + 32]})["embeddings"]
+        out += _embed_batch(texts[i:i + 32])
     return out
+
+
+def _embed_batch(batch: list[str]) -> list[list[float]]:
+    """A large memory takes a thousand requests, and one refused request used to throw the whole build
+    away; asked again a moment later, the same batch went through. So: twice more, then one by one. A
+    chunk that is refused on its own is too long for the model and goes in shortened."""
+    for pause in (1, 3, 0):
+        try:
+            return _post("/api/embed", {"model": EMBED_MODEL, "input": batch})["embeddings"]
+        except urllib.error.HTTPError as e:
+            refused = e
+            time.sleep(pause)
+    if len(batch) > 1:
+        return [v for text in batch for v in _embed_batch([text])]
+    if len(batch[0]) < 200:
+        raise refused
+    return _embed_batch([batch[0][: len(batch[0]) // 2]])
 
 
 def unit(v: list[float]) -> list[float]:
