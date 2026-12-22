@@ -12,15 +12,16 @@ assistant — an MCP server binds you to one harness.
 | Script | Direction | Notes |
 |---|---|---|
 | `auth.py` | — | One-time OAuth. A human approves it in a browser. |
-| `fetch.py` | read | Upcoming events, open tasks, unread mail → one line each in `memory/quarantine/`. The nightly run calls it by itself once `google-token.json` exists. |
+| `fetch.py` | read | Upcoming events, open tasks, new mail → one line each in `memory/quarantine/`. The nightly run calls it by itself once `google-token.json` exists. |
 | `write.py` | write | Calendar event, Google Task (create / `task-update` / `task-delete`), or a Gmail **draft** (`--update <id>` fixes an existing draft in place). Nothing happens without `--confirm`. |
 | `drive.py` | read | Search, list and download files from Drive. Read-only scope, no write call. |
 
 `fetch.py` writes summaries, never raw dumps: an event line for the calendar, due date plus title
-for tasks, sender address plus subject for mail. Titles, subjects and names are typed by other
-people, so they do not go to the inbox, which holds your own words. `memory/tools/_outside.py` reduces
-each one to a single clean line and writes it to `memory/quarantine/`
-(`memory/rules/input-safety.md`).
+for tasks, sender address plus subject for mail. Mail means everything that reached the primary tab since
+the last nightly fetch, opened or not: what you read on your phone is usually what matters. Titles,
+subjects and names are typed by other people, so they do not go to the inbox, which holds your own
+words. `memory/tools/_outside.py` reduces each one to a single clean line and writes it to
+`memory/quarantine/` (`memory/rules/input-safety.md`).
 
 ## The send guarantee
 
@@ -111,7 +112,9 @@ afterwards. The tool warns you under ten minutes. When it genuinely matters, add
 reminders are server-side and do not care about sync.
 
 Tasks are day-level by design: the Tasks API discards the time component of a due date, and there
-is no reminder field at all. If you need to be nudged at a specific minute, create an event.
+is no reminder field at all. So the assistant picks the place without asking you: a nudge at a specific
+minute is an event, something that only has to happen that day is a task, and work without a date goes
+on `memory/todo.md`.
 
 ## Time zones
 

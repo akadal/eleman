@@ -20,6 +20,7 @@ Usage: python3 fetch.py [--days 14] [--stdout]
 import argparse
 import datetime as dt
 import sys
+import time
 import urllib.error
 from pathlib import Path
 
@@ -71,12 +72,14 @@ def tasks(tok, limit=30):
 
 
 def mail(tok, limit=100):
-    """Unread mail in the primary tab since the last fetch, newest first. Above the limit the oldest are
-    left out, and a line says so: a mail that was skipped in silence would never be looked at again."""
-    q = "label:unread category:primary"  # promotions and social tabs are filtered out
+    """Mail in the primary tab since the last fetch, read or not, newest first. Above the limit the oldest
+    are left out, and a line says so: a mail that was skipped in silence would never be looked at again.
+
+    Read mail counts too. People open what matters on their phone, so "unread only" kept exactly the mail
+    that mattered out of memory. And the mark is in seconds: Gmail takes a plain date as midnight in
+    California, so with one the mail of the hours after a nightly fetch was never seen east of there."""
     since = state_get("gmail_last_fetch")
-    if since:
-        q += f" after:{since}"
+    q = "category:primary -in:sent -in:chats " + (f"after:{since}" if isinstance(since, int) else "newer_than:2d")
     found, page = [], None
     while len(found) <= limit:
         r = api("https://gmail.googleapis.com/gmail/v1/users/me/messages", tok,
@@ -87,7 +90,7 @@ def mail(tok, limit=100):
             break
     out = []
     if len(found) > limit:
-        out.append(outside.line("warning", "", "gmail", "tap", f"only the newest {limit} unread mails were read"))
+        out.append(outside.line("warning", "", "gmail", "tap", f"only the newest {limit} mails were read"))
     for m in found[:limit]:
         d = api(f"https://gmail.googleapis.com/gmail/v1/users/me/messages/{m['id']}", tok,
                 params={"format": "metadata", "metadataHeaders": ["From", "Subject", "Authentication-Results"]})
@@ -107,14 +110,15 @@ def main():
     a = ap.parse_args()
 
     tok = access_token()
-    events, open_tasks, unread = calendar(tok, a.days), tasks(tok), mail(tok)
-    lines = events + open_tasks + unread
-    count = f"next {a.days} days: {len(events)} event(s), {len(open_tasks)} task(s), {len(unread)} unread mail"
+    started = int(time.time())          # taken before the search, so nothing falls between two fetches
+    events, open_tasks, mails = calendar(tok, a.days), tasks(tok), mail(tok)
+    lines = events + open_tasks + mails
+    count = f"next {a.days} days: {len(events)} event(s), {len(open_tasks)} task(s), {len(mails)} new mail"
     if a.stdout:
         print("\n".join([f"Google, {count}", *lines]))
         return
     p = outside.quarantine("google", lines)
-    state_set("gmail_last_fetch", f"{dt.datetime.now():%Y/%m/%d}")
+    state_set("gmail_last_fetch", started)
     print(f"quarantine: {p.name}, {count}")
 
 
