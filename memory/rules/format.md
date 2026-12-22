@@ -66,6 +66,9 @@ Item grammar (checked by lint):
 No frontmatter. Line grammar: `- [ ] open item` / `- [x] done`; related records are linked at the
 end of the line as `[[id]]` (lint checks the targets). No due dates, no reminders, no priority
 score — this is not a task manager (`docs/DESIGN.md` §1.3, a deliberately closed scope gate).
+**Only work that ends goes in.** What comes round again (a weekly class, a bill, maintenance) would never
+leave the list: its state lives in its own topic file, and the calendar gives the nudge. The assistant's
+own chores are marked `(assistant)`, so that a list shown to the owner can leave them out.
 Anyone may append (human and assistant); consolidation drops completed `[x]` items from the list
 (the record lives in git). Cap: 20 open items (lint warns).
 
@@ -122,7 +125,7 @@ machine: <machine-alias>   # identical to the suffix in the file name
 ```
 
 Body: `## HH:MM` blocks, append-only. There is no classification field — sorting is
-consolidation's job, not capture's.
+consolidation's job, not capture's. `tools/inbox-append.py` writes the blocks and this header.
 
 ### Quarantine: `type: log` (`quarantine/<YYYY-MM-DD>--<machine>.md`)
 
@@ -142,6 +145,12 @@ run it moves to `archive/quarantine/`. Rule: memory/rules/input-safety.md
 
 Raw, immutable, free-form; frontmatter optional (`type: archive` recommended). The path
 `archive/<domain>/YYYY/` carries a domain segment — this is required for the bleed filter.
+
+It keeps what memory was distilled from: transcripts, documents, notes. **A project's own files live in
+the project's repository or folder**, never here: code, LaTeX, archives, anything over a megabyte. The
+archive gets a note and the path. If the project has no home yet, open one first; git carries every
+version of a file it has seen, for good. Lint warns (`archive_files` below; files dated up to `since` are
+left alone).
 
 ## Fact grammar (temporality)
 
@@ -226,6 +235,10 @@ lint-config:
     topic:  [1600, 2800]
     entity: [1000, 1600]
   questions_grammar: "^- \[\d{4}-\d{2}-\d{2}\] (approval|conflict|fact)( · due \d{4}-\d{2}-\d{2})?( · asked \d+)? — "
+  archive_files:        # a warning for project files in archive/
+    since: "2026-12-22"
+    max_kb: 1000
+    not_here: [.py, .r, .ipynb, .sh, .js, .ts, .tex, .bib, .sty, .cls, .bundle, .gz, .zip, .tar, .7z, .parquet]
   enums:
     type:   [index, topic, entity, log, archive]
     status: [active, paused, closed]

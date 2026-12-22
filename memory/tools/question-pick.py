@@ -4,8 +4,8 @@
 Why this exists: the drip rule ("at most one question per session") said *how many* but never
 *which one* or *when*. Measured result in the reference deployment: `questions.md` sat with the
 same five items for 11 days; four of them were tied to classes that meanwhile started, so they
-rotted unasked. The drip rule is kept; the selection is now mechanical and the session-start hook
-injects it into context. The queue shrinks by being drained, not by being trimmed.
+rotted unasked. The drip rule is kept; the selection is now mechanical and session-start.sh prints
+it when a session opens. The queue shrinks by being drained, not by being trimmed.
 
 Selection: items with `asked` at the cap are skipped (consolidation closes those with the status
 quo). The rest are ordered by EFFECTIVE DUE DATE — the `due` date if present, otherwise the date

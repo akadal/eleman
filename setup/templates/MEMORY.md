@@ -30,12 +30,12 @@ People and organisations: memory/people/_index.md
 3. On a miss, search domain-scoped: `rg -m 20 "<term>" -g 'memory/domains/<d>/**'`
    (try the other languages this memory uses). Repo-wide search only with cross-domain intent.
 4. Still nothing → say it is not in memory; offer the nearest partial match.
-5. WRITE: add new information ONLY to `memory/inbox/<today>--<machine>.md` (append-only).
+5. WRITE: new information goes ONLY to the inbox: `python3 memory/tools/inbox-append.py --text "..."`.
    Never edit domain or people files during a conversation; consolidation does that.
 6. Schemas and grammar: memory/rules/format.md
 7. TODO: memory/todo.md — a deliberately minimal list; items carry `[[wikilinks]]`.
-8. SESSION START: `sh memory/tools/sleep-check.sh` — if it prints SLEEP DUE, run
-   `sh memory/tools/sleep-run.sh --force` before the real work.
+8. SESSION START: `sh memory/tools/session-start.sh`, unless its `[session start]` block is already in
+   the context. If it prints SLEEP DUE, run `sh memory/tools/sleep-run.sh --force` before the real work.
 
 <!-- TEMPLATE NOTES (delete this comment when you write the real file)
      - Replace every {{...}} placeholder. Add one table row per domain.

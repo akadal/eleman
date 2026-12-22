@@ -58,6 +58,16 @@ expected to hand the work over.
 `grunt` as well. On a flat subscription the cheapest model is a false economy: a half-good answer
 costs the main session a verification pass, which is exactly the saving you were chasing.
 
+## Sub-agents of your own harness
+
+**Say which model a sub-agent gets, every time you start one.** Left unsaid it usually inherits the
+session's own model, and a file search is then billed like the reasoning you kept for yourself. The two
+tiers above apply here too: ask yourself whether you want an errand run or advice.
+
+**Tell the owner when unattended work has ended**, in one sentence: what it was and what came out. And if
+you find a job already done, say so and wait instead of starting it again. In the reference deployment
+the owner did not know that a long job had finished, and the next session was about to run it once more.
+
 ## Do not stall
 
 The tool walks the chain itself. Exit codes carry the contract:

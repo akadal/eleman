@@ -120,7 +120,8 @@ writing on the same day a non-event instead of a merge conflict.
 
 Propose a short alias for the machine you are running on (`laptop`, `desktop`, `work-mac`) — derive
 a sensible guess from the hostname and let them correct it. Write it to `memory/.machine`, which is
-gitignored, because it is per-machine and must not sync.
+gitignored, because it is per-machine and must not sync. A cloud container loses that file with every
+new session: set the variable `ASSISTANT_MACHINE` in its environment instead.
 
 ### Step 5 — Write the memory core
 
@@ -135,8 +136,8 @@ authority and wins any disagreement.
 | `memory/todo.md` | `setup/templates/todo.md` | Empty. |
 | `memory/domains/<d>/_index.md` | `setup/templates/domain-index.md` | One per domain from step 3. |
 | `memory/people/_index.md` | `setup/templates/people-index.md` | The alias table, empty for now. |
-| `memory/inbox/<today>--<machine>.md` | `setup/templates/inbox-log.md` | The first log: what they told you in step 2, as a single `## HH:MM` block. |
 | `memory/.machine` | — | Just the alias, one line. Gitignored. |
+| `memory/inbox/<today>--<machine>.md` | `python3 memory/tools/inbox-append.py` | The first log: what they told you in step 2, as a single block (on stdin or with `--text`). The tool names the file and opens it as in `setup/templates/inbox-log.md`. |
 
 Two things worth being careful about:
 
@@ -170,7 +171,8 @@ Close with a short message, not a manual. It needs to carry four things:
 3. **Everything is theirs, in plain markdown, in git.** Nothing is hidden. "What do you know about
    me?" is answerable at any time, and so is "where did you get that?".
 4. **Optional extras exist, and they can wait**: external read taps
-   (`memory/tools/integrations/`), the WoS + Scopus literature search for academic work
+   (`memory/tools/integrations/`), hooks that run the start of a session by themselves under Claude Code
+   (`memory/tools/integrations/claude-code/`), the WoS + Scopus literature search for academic work
    (`memory/rules/literature.md`), the golden-set evaluation (`memory/tools/golden-set.md`), and
    mechanism updates from upstream (`docs/UPGRADING.md`).
 

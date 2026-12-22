@@ -32,7 +32,6 @@ import argparse
 import json
 import os
 import re
-import socket
 import subprocess
 import sys
 import time
@@ -42,9 +41,11 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[4]
+TOOLS = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(TOOLS))
+from _machine import ROOT, machine  # noqa: E402
+
 CONFIG = ROOT / "memory" / "secret" / "notion.json"
-INBOX = ROOT / "memory" / "inbox"
 API = "https://api.notion.com/v1"
 VERSION = "2022-06-28"
 GROUP_INTRO = ("Notes the assistant wrote into this notebook. Each note is the output of a "
@@ -361,16 +362,6 @@ def md_blocks(md: str) -> list[dict]:
     return out
 
 
-def machine() -> str:
-    # same contract as session-wrapup.py, so both write the same day's log
-    f = ROOT / "memory" / ".machine"
-    if f.is_file():
-        name = f.read_text(encoding="utf-8").strip()
-        if name:
-            return name
-    return os.environ.get("ASSISTANT_MACHINE") or socket.gethostname().split(".")[0].lower()
-
-
 def footer_blocks(what: str) -> list[dict]:
     parts = [f"{what}: {datetime.now():%Y-%m-%d %H:%M}", f"machine {machine()}"]
     session = os.environ.get("CLAUDE_CODE_SESSION_ID")
@@ -575,19 +566,10 @@ def summary_line(md: str) -> str:
 
 
 def inbox_trace(text: str):
-    now = datetime.now()
-    INBOX.mkdir(parents=True, exist_ok=True)
-    path = INBOX / f"{now:%Y-%m-%d}--{machine()}.md"
-    old = path.read_text(encoding="utf-8") if path.exists() else ""
-    if not old.lstrip().startswith("---"):
-        old = (f"---\ntype: log\ndate: {now:%Y-%m-%d}\nmachine: {machine()}\n---\n"
-               f"# {now:%Y-%m-%d} ({machine()})\n") + ("\n" + old.lstrip() if old.strip() else "")
-    if not old.endswith("\n"):
-        old += "\n"
-    tmp = path.with_suffix(".md.tmp")
-    tmp.write_text(f"{old}\n## {now:%H:%M}\n{text}\n", encoding="utf-8")
-    os.replace(tmp, path)  # atomic: a crash never truncates the day's log
-    print(f"inbox: {path.relative_to(ROOT).as_posix()}")
+    r = subprocess.run([sys.executable, str(TOOLS / "inbox-append.py")], input=text.encode("utf-8"),
+                       capture_output=True, timeout=60)
+    said = (r.stderr if r.returncode else r.stdout).decode("utf-8", "replace").strip()
+    print(f"WARNING no trace in the inbox: {said}" if r.returncode else f"inbox: {said}")
 
 
 def cmd_write(a):

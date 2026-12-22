@@ -400,6 +400,23 @@ def main() -> int:
             if f"memory/tools/{t.name}" not in idx:
                 err(f"memory/tools/_index.md: {t.name} is missing — the capability dies silently")
 
+    # --- Project files in the archive [2026-12-22] ---
+    # In the reference deployment a project had no repository of its own yet, so its code, LaTeX and raw
+    # data went into the archive: 8 MB in one day, carried by git for good. Nothing looked, and older
+    # folders of the same kind made it seem normal. A warning, because a file somebody added by day must
+    # not stop the night run.
+    rule = cfg.get("archive_files") or {}
+    strays = []
+    for p in sorted((MEMORY / "archive").rglob("*")) if rule else []:
+        day = re.search(r"\d{4}-\d{2}-\d{2}", rel(p))
+        if day and day[0] > rule["since"] and p.is_file() and (
+                p.suffix.lower() in rule["not_here"] or p.stat().st_size > rule["max_kb"] * 1000):
+            strays.append(rel(p))
+    if strays:
+        more = f" and {len(strays) - 1} more" if len(strays) > 1 else ""
+        warn(f"{strays[0]}{more}: a project's files live in the project's own repository; the archive "
+             "takes a note and the path (rules/format.md, Archive)")
+
     # --- Hook syntax check [2026-09-17] ---
     # Third member of the "dies silently" family and the sneakiest: a shell script that fails to
     # PARSE does nothing and says nothing. A session-start hook broke this way for five days --

@@ -64,6 +64,38 @@ pull; resolve it in favour of the reasoning, not the diff.
 
 ## Breaking changes
 
+### 2026-12-22, third update: rules and small tools from daily use
+
+**What changed.** What proved itself in the reference deployment and is of use to anybody was brought
+over; the incident behind each item is in `docs/DESIGN.md` §16.
+
+- `CLAUDE.md` loads `AGENTS.md` and `memory/MEMORY.md` into every Claude Code session. It used to say only
+  where the rules are, and a small model did not go and read them.
+- `memory/tools/session-start.sh` replaces the two commands at the start of a session. It pulls, says
+  `STALE` when it cannot, pushes what was left waiting, picks the question and prints the reply rules.
+- `memory/tools/inbox-append.py` writes the log and its header. All tools take the machine's name from
+  one place, `memory/tools/_machine.py`.
+- `memory/rules/reply.md` grew: look before you ask, reports, things sent without a word, text in your
+  name. The consolidation, delegation and format rules got one or two sentences each.
+- Lint warns about code, LaTeX and large files in `archive/` that are dated after 2026-12-22
+  (`archive_files` in `rules/format.md`).
+- The nightly run works on Windows machines where `python3` is only a placeholder.
+
+**Why you have to act.**
+
+1. *Your `memory/MEMORY.md`* is yours, so an upgrade leaves it alone. Take lines 5 and 8 of its protocol
+   from `setup/templates/MEMORY.md`. The old ones still work.
+2. *The Google tap reads more, and closes a gap.* It used to look at unread mail only; now every mail that
+   reached the primary tab is one line in quarantine, sender and subject. It also remembered the last
+   fetch as a date, which Gmail takes as midnight in California: if your nightly run is at 04:00 in Europe
+   or Asia, the mail of the following hours was never read. The mark is now in seconds.
+3. *No `memory/.machine` on a machine?* The end of its log file names may change once, because some tools
+   used to cut the host name short. Nothing is lost; consolidation reads both files.
+4. *Claude Code:* look into `~/.claude/projects/`, in the folder named after this repository's path, for a
+   `memory/` folder. What is there was meant for this memory and never reached it: have your assistant show
+   it to you and log what is still true. The session start can now run by itself, and the harness's own
+   notes can be switched off (`memory/tools/integrations/claude-code/README.md`).
+
 ### 2026-12-22, second update: what a stress test broke
 
 **What changed.** The update below was attacked on the day it came out (`docs/DESIGN.md` §8.1). Fixed:

@@ -39,7 +39,6 @@ LOCK="memory/.sleep-lock"
 STATE="$ROOT/memory/tools/.state"
 LOG="$STATE/sleep-run.log"
 STALE=7200                       # 2h: a lock older than this belongs to a crashed run
-MACHINE=$(cat memory/.machine 2>/dev/null || hostname)
 DRY=""; FORCE=""
 
 for a in "$@"; do
@@ -53,6 +52,10 @@ done
 mkdir -p "$STATE"
 log() { echo "$(date '+%F %T') $*" >> "$LOG"; echo "$*"; return 0; }
 
+. memory/tools/python-find.sh
+PY=$(find_python) || { log "ERROR no Python 3 that runs on this machine — run aborted"; exit 2; }
+MACHINE=$("$PY" memory/tools/_machine.py)
+
 # --- 1. be current --------------------------------------------------------
 # --ff-only alone is not enough. Across several machines a failed push leaves an
 # orphan commit behind and the branch diverges; --ff-only then says "Not possible to
@@ -60,6 +63,8 @@ log() { echo "$(date '+%F %T') $*" >> "$LOG"; echo "$*"; return 0; }
 # commits are append-only markdown on a single branch, so rebasing is safe.
 sync_repo() {
   git pull -q --ff-only origin main >/dev/null 2>&1 && return 0
+  # A rebase that is already under way is the owner's; the --abort below would throw it away.
+  for p in rebase-merge rebase-apply; do [ -e "$(git rev-parse --git-path $p)" ] && return 1; done
   git pull -q --rebase --autostash origin main >/dev/null 2>&1 && return 0
   git rebase --abort >/dev/null 2>&1
   return 1
@@ -141,11 +146,11 @@ done
 
 # --- 4. a newer template? -------------------------------------------------
 # It only asks the owner in questions.md; code from upstream never runs unattended.
-python3 memory/tools/upstream-sync.py >> "$LOG" 2>&1 || log "WARN upstream-sync failed — consolidation goes on"
+"$PY" memory/tools/upstream-sync.py >> "$LOG" 2>&1 || log "WARN upstream-sync failed — consolidation goes on"
 
 # --- 5. distil ------------------------------------------------------------
 log "consolidation starting ($MACHINE)"
-python3 memory/tools/sleep-sandbox.py --home "$ROOT" >> "$LOG" 2>&1
+"$PY" memory/tools/sleep-sandbox.py --home "$ROOT" >> "$LOG" 2>&1
 CODE=$?
 if [ "$CODE" -eq 0 ]; then
   log "consolidation finished"

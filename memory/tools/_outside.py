@@ -10,12 +10,14 @@ Not run directly. A tap calls:  quarantine("mail", [line("mail", "", "gmail", se
 import datetime as dt
 import os
 import re
-import socket
+import sys
 import unicodedata
 from email.utils import getaddresses
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _machine import ROOT, machine  # noqa: E402
+
 # sleep-run.sh works in a temporary worktree and points the taps at that tree's folder.
 QUARANTINE = Path(os.environ.get("ASSISTANT_QUARANTINE") or ROOT / "memory" / "quarantine")
 
@@ -171,13 +173,6 @@ def line(kind, when, source, who, text, limit=120):
     fake a field from outside."""
     where = f"[{source}: {who}] {clean(text, limit) or '(empty)'}"
     return " · ".join(x for x in (f"- {kind}", when if _WHEN.fullmatch(when or "") else "", where) if x)
-
-
-def machine():
-    f = ROOT / "memory" / ".machine"
-    if f.is_file() and f.read_text(encoding="utf-8").strip():
-        return f.read_text(encoding="utf-8").strip()
-    return socket.gethostname().split(".")[0].split("-")[0].lower()[:12] or "machine"
 
 
 def quarantine(source, lines, now=None):

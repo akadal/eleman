@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""delegate.py - hand bulk work to an external agent CLI (AGENTS.md section 12).
+"""delegate.py - hand bulk work to an external agent CLI (memory/rules/delegation.md).
 
 WHY: high-volume, low-judgement work (screening a result list, scanning your own codebase,
 batch summarising) burns the main session's context for very little thinking. An
@@ -355,7 +355,7 @@ def main() -> int:
     if used is None:                     # every engine failed on infrastructure
         print(f"[delegate] NO EXTERNAL AGENT: every engine in the chain failed on quota, "
               f"sign-in or install. Do not stall: hand the same work to {role('backup')} "
-              f"(AGENTS.md section 12).", file=sys.stderr)
+              f"(memory/rules/delegation.md).", file=sys.stderr)
         return 3
 
     out = state / f"delegate-{used}-{datetime.now():%Y%m%d-%H%M%S}.txt"

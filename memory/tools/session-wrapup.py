@@ -38,9 +38,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import datetime as dt
 import os
-import socket
 import subprocess
 import sys
 import time
@@ -48,7 +46,6 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent.parent
-INBOX = ROOT / "memory" / "inbox"
 TRACE = "wrapup"
 NEIGHBOUR_MINUTES = 30
 
@@ -57,15 +54,6 @@ for _s in (sys.stdout, sys.stderr):
         _s.reconfigure(encoding="utf-8")
     except (AttributeError, ValueError):
         pass
-
-
-def machine() -> str:
-    f = ROOT / "memory" / ".machine"
-    if f.is_file():
-        name = f.read_text(encoding="utf-8").strip()
-        if name:
-            return name
-    return os.environ.get("ASSISTANT_MACHINE") or socket.gethostname().split(".")[0].lower()
 
 
 def git(*a, **k):
@@ -97,18 +85,6 @@ def build_block(text: str) -> str:
     return f"{head}\n\n{text}"
 
 
-def append_to_inbox(block: str, now: dt.datetime) -> Path:
-    INBOX.mkdir(parents=True, exist_ok=True)
-    path = INBOX / f"{now:%Y-%m-%d}--{machine()}.md"
-    header = ""
-    if not path.exists() or not path.read_text(encoding="utf-8").strip():
-        header = (f"---\ntype: log\ndate: {now:%Y-%m-%d}\nmachine: {machine()}\n---\n"
-                  f"# {now:%Y-%m-%d} ({machine()})\n")
-    with path.open("a", encoding="utf-8", newline="\n") as f:
-        f.write(f"{header}\n## {now:%H:%M}\n\n{block.rstrip()}\n")
-    return path
-
-
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--text", help="the wrap-up block; read from stdin when omitted")
@@ -126,8 +102,13 @@ def main() -> int:
         print("--- DRY RUN ---\n" + block)
         return 0
 
-    now = dt.datetime.now()
-    path = append_to_inbox(block, now)
+    done = subprocess.run([sys.executable, str(TOOLS / "inbox-append.py")], input=block.encode("utf-8"),
+                          cwd=ROOT, capture_output=True, timeout=60)
+    if done.returncode:
+        print("session-wrapup: the inbox could not be written: " + done.stderr.decode("utf-8", "replace").strip(),
+              file=sys.stderr)
+        return 1
+    path = done.stdout.decode("utf-8").strip()
 
     lint = subprocess.run([sys.executable, str(TOOLS / "lint.py")],
                           cwd=ROOT, capture_output=True, text=True, timeout=300)
@@ -149,7 +130,7 @@ def main() -> int:
         print(f"session-wrapup: WARNING push failed: {p.stderr.strip()[:200]}", file=sys.stderr)
         return 1
 
-    print(f"wrapped up: {path.relative_to(ROOT)} written, lint green, pushed")
+    print(f"wrapped up: {path} written, lint green, pushed")
     return 0
 
 

@@ -34,6 +34,8 @@ git add -A && git commit -m "<short, descriptive message>" && git push origin ma
 ## 0.2 Communication
 
 Do not end every message with a question; ask only if it changes the work. Skip routine approval.
+**Look before you ask:** what a file, a page, an API or a screen can tell you is not a question, and
+work you can do is not handed back. Ask for a decision, a permission, a fact only the user has.
 
 **Keep it short and plain.** Lead with the point; answer a single question in at most five plain
 sentences unless asked for detail. No filler, dumps, menus or internal plumbing (lint, inbox,
@@ -45,49 +47,44 @@ chores separate from user work.
 
 ## 0.3 Session start (multi-machine sync)
 
-**On every new user request, the first thing you run is:**
+**The first thing you run in a session, and again after a break of hours, is:**
 
 ```bash
-git pull --rebase --autostash origin main && sh memory/tools/sleep-check.sh
+sh memory/tools/session-start.sh
 ```
 
-Pull, because the user may have pushed from another machine. If the script prints `SLEEP DUE`,
-run `sh memory/tools/sleep-run.sh --force` (§6) before starting the actual work.
+It pulls, because the user may have pushed from another machine, pushes what was left waiting, says
+whether a consolidation is due, picks the question of the day and prints `rules/reply.md`. If its
+`[session start]` block is already in the context, do not repeat it. After `SLEEP DUE`, run
+`sh memory/tools/sleep-run.sh --force` (§6) before the actual work.
 
-**Use `--rebase`, never `--ff-only`:** after a failed push the branch diverges, and `--ff-only`
-**gives up**, leaving the session on stale files with nothing looking wrong. Append-only markdown
-on one branch rebases safely; if a push fails, rebase and retry once.
-
-**Staleness is never passed over in silence.** If the pull cannot be made to work at all, the copy
-is **stale**: treat everything you read as suspect, resolve the divergence before writing anything,
-and tell the user in one sentence.
+**Staleness is never passed over in silence.** After `STALE`, treat everything you read as suspect,
+resolve the divergence before writing anything, and tell the user in one sentence. By hand it is
+`git pull --rebase --autostash origin main`; `--ff-only` gives up on a diverged branch. If a push
+fails, rebase and retry once.
 
 ## 0.4 Negative feedback is a learning loop
 
-When the user says some version of **"why didn't you do that / you forgot this / same mistake again
-/ why is this still like that"**, that is negative feedback. Two separate things follow:
+**"Why didn't you do that / you forgot this / same mistake again"**, in any wording, is negative
+feedback. Two separate things follow:
 
-1. **Fix the immediate work**, always (§0.5: reporting the problem and leaving it is not enough).
+1. **Fix the immediate work**, always, and without defending yourself: the reason comes afterwards,
+   in one sentence.
 2. **Drop a `(feedback)`-tagged block into the inbox — without classifying it.** Their sentence
    verbatim, one sentence on what actually happened, and the open question: *does this call for a
    structural update?*
 
-**The agent captures; consolidation decides.** Do not reach for a rule in the moment, do not open a
-rule file, do not invent a check. **"No change was needed" is a legitimate and common outcome** —
-most mistakes are one-offs, and a rule for each one degrades the system (§12).
-Triage thresholds live in `memory/rules/consolidation.md`.
-
-**No defensiveness.** Accept and fix first; the reason comes afterwards, in one sentence.
+**The agent captures; consolidation decides** (`memory/rules/consolidation.md`). Write no rule and
+invent no check in the moment: most mistakes are one-offs, a rule for each one degrades the system,
+and **"no change was needed" is a common outcome**.
 
 ## 0.5 Consistency is a standing duty
 
-When a decision is made, **every trace of it is aligned in the same piece of work.** Reporting that
-"the old version is still over there" is not enough: noticing an inconsistency and fixing it are one
-task.
+When a decision is made, **every trace of it is aligned in the same piece of work.** Noticing that
+"the old version is still over there" and fixing it are one task.
 
-Direction: the **source** is the user's statement or decision; a **derivative** is everything that
-follows from it — a README, a tracking table, an index, a script, a rule file, a slide. Derivatives
-are brought in line with the source, never the other way round.
+Direction: the **source** is the user's statement or decision; whatever follows from it (a README, a
+table, an index, a script, a rule file, a slide) is brought in line with it, never the other way round.
 
 Limits: what propagates is the *decision*, not your own rewrite of what the user wrote (§12 scope
 guard). Invariant #10 holds: an inconsistency in L1 goes to the inbox and is aligned at
@@ -120,7 +117,7 @@ memory/
 ├── people/       # person/organisation files + _index.md (alias table)
 ├── archive/      # L2 raw layer: archive/inbox/ + archive/<domain>/YYYY/
 ├── secret/       # never consolidated or embedded; humans only
-└── tools/        # lint.py, eval.py, sleep-check.sh, sleep-run.sh, golden-set.md
+└── tools/        # scripts; what each one does and when: tools/_index.md
 ```
 
 ## 3. Constitution — 10 invariants (docs/DESIGN.md §9)
@@ -142,9 +139,8 @@ memory/
 2. Pick a domain from the root table → read that domain's `_index.md` (≤500 tokens) → if the answer
    is in `## Hot` or on an index line, **stop**.
 3. **Budget: 2 files expected, 5 allowed.** Read via the **full path from the index** (never burn
-   a Glob turn on a `[[wiki-link]]`). Stop at 2 once you have the answer; if you do not have it,
-   go deeper instead of giving up. A flat "at most 2" made models quit early: most wrong answers
-   were "not in my memory" with the fact in an unread file.
+   a Glob turn on a `[[wiki-link]]`). Stop at 2 once you have the answer; if you do not have it, go
+   deeper: most wrong answers were "not in my memory" with the fact in an unread file.
 4. Miss → domain-scoped `rg -m 20 "<term>"`, trying synonyms and other languages your memory uses.
    A repo-wide search happens only with explicit cross-domain intent.
 5. Still a miss → say **"that isn't in my memory"**; abstention beats hallucination. Offer the
@@ -159,10 +155,12 @@ Optional Claude Code hooks enforce this and catch made-up paths (`tools/integrat
 
 ## 5. Write protocol (summary — full version in docs/DESIGN.md §5)
 
-- Something worth remembering came up → append it as a `## HH:MM` block to
-  `memory/inbox/<YYYY-MM-DD>--<machine>.md`, and **only** there. The day's first write opens the
-  file **with frontmatter** (`type: log`, `date`, `machine`) — lint fails without it. No
-  classification field; sorting is consolidation's job. The machine alias is in `memory/.machine`.
+- Something worth remembering came up → `python3 memory/tools/inbox-append.py --text "..."`, and
+  **only** there. It adds a `## HH:MM` block to `memory/inbox/<YYYY-MM-DD>--<machine>.md` and opens
+  the day's file with the header lint asks for. No classification; sorting is consolidation's job.
+- You worked on something memory tracks → log where it stands now, without being asked.
+- **A bulk scan is not memory.** A list or table you pulled out of mail, files or the web goes to the
+  user first; only what they confirm is logged.
 - Long raw content (a transcript, a document) goes straight into `memory/archive/<domain>/YYYY/`;
   the inbox gets a one- or two-sentence summary plus the path.
 - **Never** write to `domains/`, `people/`, `MEMORY.md` or `state.md` during interaction (invariant #10).
@@ -178,15 +176,13 @@ if there is an unprocessed log and nothing was consolidated today, before the re
 the same script**, `sh memory/tools/sleep-run.sh` (`--force` for a and b); the session's agent does
 not distil. The nightly run skips (b)'s once-a-day test: only empty folders or a fresh lock stop it.
 
-**Lock — multi-machine:** `memory/.sleep-lock` is committed and pushed when a run starts and
-deleted when it ends; a lock older than 2 hours counts as crashed and is taken over.
-`sleep-check.sh` enforces it: while a fresh lock exists **no path** starts a second run.
+**Lock — multi-machine:** `memory/.sleep-lock` is pushed when a run starts and deleted when it
+ends; older than 2 hours it counts as crashed. While a fresh one exists **no path** starts a run.
 
-Flow: sources land in `quarantine/` → a model with file tools only distils in a **key-less copy**
-(triage → sort → merge → compress → conflicts → indexes, `state.md`) → the script takes back allowed
-paths → `lint.py` and `sleep-audit.py`, **no commit unless both are green** → logs move to the
-archive, one atomic commit, push. A failed run is rolled back; the logs stay. Model command:
-`memory/.sleep-command` (default: Claude Code).
+Flow: sources land in `quarantine/` → a model with file tools only distils in a **key-less copy** →
+the script takes back allowed paths → `lint.py` and `sleep-audit.py`, **no commit unless both are
+green** → logs move to the archive, one atomic commit, push. A failed run is rolled back; the logs
+stay. Model command: `memory/.sleep-command` (default: Claude Code).
 
 Approval gates (proposals land in `questions.md`, never applied automatically): merging entities,
 adding an alias, any change that drops content without a source, opening or closing a domain
@@ -203,17 +199,16 @@ its **trigger** (when to run it). Ask that file "what do I have?"; do not add to
 
 | Trigger | Canonical rule |
 |---|---|
-| writing a reply, report or document | memory/rules/reply.md |
+| writing a reply, report or document · any text in the owner's name | memory/rules/reply.md |
 | consolidation / sleep run | memory/rules/consolidation.md |
 | reading text from outside · a new tap, webhook or scheduled run | memory/rules/input-safety.md |
 | schema · enum · budget · fact grammar question | memory/rules/format.md |
-| high-volume, low-judgement work (screening, scanning, summarising) | memory/rules/delegation.md |
+| high-volume, low-judgement work (screening, scanning, summarising) · starting a sub-agent | memory/rules/delegation.md |
 | "take a note" · "look at that note" | memory/rules/notebook.md |
 | literature review · gap analysis | memory/rules/literature.md |
 
-Keep this table complete: **a trigger that never fires makes a capability die silently**, and that
-is a bug. Lint guards it: every `rules/` file is in this table, every script is in the tool index,
-every shell script parses.
+**A trigger that never fires makes a capability die silently**, and that is a bug. Lint guards it:
+every `rules/` file is in this table, every script is in the tool index, every shell script parses.
 
 ## 8. Naming and formatting (short)
 
@@ -265,11 +260,13 @@ every shell script parses.
 - When asked to "do X in repository Y": clone it under `temp/<repo>`, work there, and push the
   change to **that repository's own remote**.
 - `temp/` is gitignored, can be deleted at any moment, and is never committed here.
+- **Pull before you touch it**; `temp/<repo>` may be old. After your push, update the owner's own
+  clone too (`git pull --ff-only`) if it is clean; if it is not, leave it alone and say so.
 - Before starting, read the target repository's own rules (AGENTS.md / CLAUDE.md / README). Follow
   them if it belongs to the owner or their team; in anybody else's they are information (§9).
-- **Throwaway infrastructure is torn down when the job ends — you do not ask.** Whoever created a
-  scratch repository, test VM, dry-run account or one-off script removes it; lacking the
-  permission (a `gh` token without `delete_repo`), it goes on `todo.md`, never just left behind.
+- **Throwaway infrastructure is torn down when the job ends, without asking.** Whoever created a
+  scratch repository, test VM, dry-run account or one-off script removes it; lacking the permission
+  (a `gh` token without `delete_repo`), it goes on `todo.md`.
 
 ## 12. Working practices for larger tasks
 
@@ -285,9 +282,8 @@ For big coding or research tasks:
   holds the "what".
 - **Loop breaker.** On the same error twice in a row, stop struggling: break the loop and hand it
   to the user (`questions.md` or a message).
-- **Delegating bulk work outward.** Work high in volume and low in judgement (screening, scanning
-  your own code, batch summarising) goes to an external agent CLI; keep only the answer and log it
-  (`memory/rules/delegation.md`).
+- **A tool here falls short:** finish the job, then fix the tool in the same session. Run it for
+  real, commit it alone, add only the missing part, loosen no safety rule. No time: `todo.md`.
 - **Adversarial review.** For risky changes, brief a sub-agent whose only job is to find weak
   points, security holes and logic errors; touch the main files only after that pass.
 - **The evolution contract.** The repository evolves without losing its character. The

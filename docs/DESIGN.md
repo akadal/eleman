@@ -337,8 +337,9 @@ plus the section it sits in:
 ### 5.1 Capture
 
 The harness instruction (protocol #5 in `MEMORY.md`): when something worth remembering comes up in a
-session, append it to the inbox as a `## HH:MM` block and move on. One write operation; no reading,
-no classification, no index update. Capture is best-effort: if it fails, the session is not broken.
+session, append it to the inbox as a `## HH:MM` block (`tools/inbox-append.py`) and move on. One write
+operation; no reading, no classification, no index update. Capture is best-effort: if it fails, the
+session is not broken.
 
 **The one-way write rule (non-negotiable):** during interaction, only `inbox/` and `archive/` are
 written. `domains/`, `people/`, `MEMORY.md` and `state.md` are written **only by consolidation**
@@ -766,9 +767,9 @@ an explicit request or during miss escalation, so the hot path stays thin.
 
 ### 13.7 Minimising interruption
 
-Memory work never interrupts the user: questions accumulate in `questions.md` (cap 5), at most one
-question surfaces per session, and consolidation proposals are presented in one batch. There is no
-rain of individual notifications.
+Memory work never interrupts the user: questions accumulate in `questions.md` (no cap; the queue is
+drained, §15), at most one question surfaces per session, and consolidation proposals wait in the same
+queue. There is no rain of individual notifications.
 
 ### 13.8 Transparency: "how do you know that?"
 
@@ -798,12 +799,15 @@ always a move, never a deletion (§5.4).
    strong model is recommended; decide by measurement.)
 2. Which query classes should read `state.md`? (In v0, "every memory-related task"; narrow it if
    measurement shows the load is unnecessary.)
-3. How automatic should inbox capture be in the harness — a summary at the end of each session, or
-   in the moment? To be settled by trying it in v1.
+3. How automatic should inbox capture be? The reference deployment tried the end-of-session summary: a
+   cheap model reads each closed session and writes a block. About one log block in five comes from it,
+   so it catches a lot that the agent forgot. It is not part of this template yet. A session may have
+   read a web page or a mail, and its summary would carry that text into the inbox, which the gates
+   treat as the owner's own words (§8.1). It needs a safe design first.
 
 ---
 
-## 12. What 25 days of running this taught us [2026-09-15]
+## 15. What 25 days of running this taught us [2026-09-15]
 
 The reference deployment ran v1 for 25 days and measured it. The core claim held: L1 grew from
 42 files / 23 KB to 70 files / 102 KB, and **the cost per query stayed flat** (~7 KB — one index
@@ -834,3 +838,44 @@ rule* (a rule file the router never names) and an *orphan tool* (a script missin
 `tools/_index.md`) — a capability that dies quietly is a bug, not a silent gap. And the
 **inflation brake** mechanises the trigger rather than the judgement: `AGENTS.md` carries a lint
 budget, so once it is red, a new rule cannot be added until an old one comes out.
+
+---
+
+## 16. What three more months added [2026-12-22]
+
+The reference deployment went on, on several machines, and its rule files kept growing. Most of that is
+about one person's work and stays there. What turned out to be general was brought over in one go, and
+this is the list with the incidents behind it, because a rule without its reason is the first to be
+deleted by mistake.
+
+**Three habits became scripts.** Each had been written down, and each was skipped until a tool did it.
+
+- *Opening a session* (`session-start.sh`). A failed push left one machine 13 commits behind. The pull
+  gave up with a message nobody read, and the owner was asked a question they had answered that day.
+- *Opening the day's log* (`inbox-append.py`). Its header was forgotten three times in six days. The first
+  tool for it rewrote the file on every block. An encoding error then left a day's log empty, and of two
+  sessions writing at the same moment one could lose its block. This one only adds to the file.
+- *Naming the machine* (`_machine.py`). Four tools had four answers, so one day could get two logs.
+
+**Rules about the owner's time** (`rules/reply.md`). The owner was asked, again and again, what a file or a
+web page could have answered: look before you ask. A picture or a document arrived without a word and was
+judged in general terms, while memory held the very matter it was for. In long sessions the reply rules
+themselves were forgotten, so they now come with the start of a session, and the optional hook brings
+them back after a compaction.
+
+**Rules about what gets in.** A scan of a mailbox produces a long list quickly, and once logged it looks
+like the owner's own words, so the owner sees it first. A term the owner had coined was used five times in
+the logs and defined nowhere; the assistant guessed, and delivered the wrong thing. Weekly work never
+left the task list. A project without a repository of its own put 8 MB of code and data into the archive
+in one day. Each of these has a sentence or two in `rules/` now, and the last one a lint warning.
+
+**One harness never saw the rules.** The template's `CLAUDE.md` only said where the rules are. Two Claude
+models were tried with it. The larger one opened `AGENTS.md`; the smaller one did not, and put what it was
+asked to remember into Claude Code's own notes, outside the repository. The file now loads the rules, as
+the reference deployment had done all along, and both models log to the inbox.
+
+**One tap missed the mail that mattered.** It read only unread mail, and people open what matters on their
+phone. It also marked its last fetch with a date, so part of the next morning was never read.
+
+**What stayed behind**, besides the personal rules: exceptions that let the assistant write to the outside
+without asking. An owner may decide that for themselves; a template does not decide it for anybody.
