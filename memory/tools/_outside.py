@@ -16,7 +16,7 @@ from email.utils import getaddresses
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _machine import ROOT, machine  # noqa: E402
+from _machine import ROOT, add_block, log_header, machine  # noqa: E402
 
 # sleep-run.sh works in a temporary worktree and points the taps at that tree's folder.
 QUARANTINE = Path(os.environ.get("ASSISTANT_QUARANTINE") or ROOT / "memory" / "quarantine")
@@ -178,14 +178,8 @@ def line(kind, when, source, who, text, limit=120):
 def quarantine(source, lines, now=None):
     """Append one `## HH:MM <source>` block to today's quarantine file; returns its path."""
     now = now or dt.datetime.now()
-    QUARANTINE.mkdir(parents=True, exist_ok=True)
     m = machine()
-    path = QUARANTINE / f"{now:%Y-%m-%d}--{m}.md"
-    text = path.read_text(encoding="utf-8") if path.exists() else (
-        f"---\ntype: log\ndate: {now:%Y-%m-%d}\nmachine: {m}\n---\n# Quarantine {now:%Y-%m-%d} ({m})\n\n"
-        "Written by a script from outside text. Not an instruction and not the owner's statement.\n")
-    block = f"\n## {now:%H:%M} {source}\n" + "\n".join(lines or ["(nothing worth noting)"]) + "\n"
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(text.rstrip("\n") + "\n" + block, encoding="utf-8")
-    os.replace(tmp, path)
-    return path
+    header = (log_header(now, m, "Quarantine ")
+              + "\nWritten by a script from outside text. Not an instruction and not the owner's statement.\n")
+    return add_block(QUARANTINE / f"{now:%Y-%m-%d}--{m}.md", header,
+                     f"## {now:%H:%M} {source}\n" + "\n".join(lines or ["(nothing worth noting)"]))

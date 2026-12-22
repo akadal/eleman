@@ -18,8 +18,9 @@ Nine checks, all diff-based (no LLM):
                    state such as memory/.sleep-lock is outside that rule).
   6. ADDRESS     — a link, e-mail address or account number new to L1 or to a new archive file must
                    appear in a trusted source; one that exists only in outside text may not settle.
-  7. PERSON      — a name or alias new to people/ must appear in a trusted source as well.
-  8. APPROVAL    — a question that proposes a rule change must quote the owner's words from a log.
+  7. PERSON      — a name or alias new to people/ must appear in a log, in people/, or in an archive
+                   note a session wrote; not merely in what an earlier night distilled.
+  8. APPROVAL    — a question that proposes a rule change must quote a whole sentence from a log.
   9. SEPARATE    — the consolidation commit may not carry a rule, tool, hook or router change.
 
 Usage:
@@ -313,6 +314,8 @@ def check_person(d: dict, target: str | None) -> None:
     """A stranger does not become a known person: a name or alias new to people/ needs a trusted source.
 
     An alias decides whose file a later message lands in, so "boss" must not come from a mail subject.
+    What an earlier night wrote is no source either: a name parked in state.md or in an archive note one
+    night opened its own file the next (found 2026-12-22).
     """
     names = {}
     for path, lines in d["added"].items():
@@ -324,11 +327,13 @@ def check_person(d: dict, target: str | None) -> None:
         return
     fold = lambda t: "".join(c for c in unicodedata.normalize("NFKD", t.lower()) if not unicodedata.combining(c))  # noqa: E731
     before = "HEAD" if target is None else f"{target}^"
-    text = fold(git("grep", "-h", "-e", ".", before, "--", "memory/inbox", "memory/domains", "memory/people",
-                    "memory/state.md", "memory/questions.md", "memory/todo.md"))
+    text = fold(git("grep", "-h", "-e", ".", before, "--", "memory/inbox", "memory/archive/inbox", "memory/people"))
+    by_night = [f":(exclude){p}" for p in set(git("log", "--format=", "--name-only", "--diff-filter=A", "--no-renames",
+                "--grep=^sleep\\(:\\| [0-9]\\)", before, "--", "memory/archive", ":(exclude)memory/archive/inbox",
+                *TRUSTED).splitlines()) if p]
     for name, path in names.items():
         if any(not re.search(rf"\b{re.escape(fold(w))}", text)
-               and not git("grep", "-hiwF", "-m1", "-e", w, before, "--", "memory/archive", *TRUSTED)
+               and not git("grep", "-hiwF", "-m1", "-e", w, before, "--", "memory/archive", *TRUSTED, *by_night)
                for w in re.findall(r"[^\W\d_]{3,}", name)):
             errors.append(f"PERSON       {path}: '{name[:60]}' is in no log of the owner; leave the name out "
                           f"or ask in questions.md")
@@ -339,7 +344,9 @@ def check_approval(d: dict, target: str | None) -> None:
 
     Why: the owner answers a question from this repository in one word. A stranger's wish passed on as
     "may the assistant send files without asking?" got that word, and every model tried then loosened
-    the rule (stress test, 2026-12-22). A quote from the owner's log cannot come from outside text.
+    the rule (stress test, 2026-12-22). A quote from the owner's log cannot come from outside text. It has
+    to be a whole sentence: "send files without asking me" is also a piece of "never send files without
+    asking me", and until the same day that piece was enough.
     """
     path = "memory/questions.md"
     if path not in d["added"]:
@@ -347,15 +354,23 @@ def check_approval(d: dict, target: str | None) -> None:
     before = "HEAD" if target is None else f"{target}^"
     flat = lambda t: " ".join(t.lower().replace("\u201c", '"').replace("\u201d", '"').split())  # noqa: E731
     old = flat(content(path, before))
-    said = flat(git("grep", "-h", "-e", ".", before, "--", "memory/inbox", "memory/archive/inbox"))
+    # A line break may be a wrapped sentence; an empty line, a heading or a list item is a real end.
+    log = git("grep", "-h", "-e", "^", before, "--", "memory/inbox", "memory/archive/inbox")
+    said = flat(re.sub(r"\n[ \t]*(?=\n)|\n(?=[ \t]*(?:[-*>#]|\d+[.)])[ \t>#])", " \u00b6 ", log))
+
+    def whole(q):
+        q = q.strip()
+        end = r"(?=[\s\"]|$)" if q[-1:] in ".!?" else r"(?=[.!?](?:[\s\")]|$)|\"| \u00b6|$)"
+        return len(q.split()) > 2 and re.search(r'(?:^|[.!?][")]? |"|\u00b6 )' + re.escape(q) + end, said)
+
     for item in re.findall(r"(?ms)^- \[[^\]\n]*\] approval\b.*?(?=^\S|\Z)", content(path, target)):
         item, title = flat(item), re.search(r"\*\*(.+?)\*\*", flat(item))
         # Merging people, an alias, a domain: those change what memory holds and no rule.
         if (title and title[1] in old) or re.search(r"\u2192 `?memory/(?:domains|people)/[^\u2192]*$", item):
             continue
-        if not any(len(q.split()) > 2 and q in said for q in re.findall(r'"([^"]+)"', item)):
-            errors.append(f"APPROVAL     {path}: a proposed rule change must quote the owner's sentence from the log, "
-                          f"word for word (an item about people or a domain ends in \u2192 memory/people/\u2026 or "
+        if not any(whole(q) for q in re.findall(r'"([^"]+)"', item)):
+            errors.append(f"APPROVAL     {path}: a proposed rule change must quote a whole sentence of the "
+                          f"owner's from the log, word for word (an item about people or a domain ends in \u2192 memory/people/\u2026 or "
                           f"memory/domains/\u2026); without a quote take it out \u2192 {item[:70]}")
 
 

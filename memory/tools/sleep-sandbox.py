@@ -309,10 +309,11 @@ def late_blocks_since():
     if not last:
         return {}
     grown = {}
-    for name in git("diff", "--name-only", "--diff-filter=M", last, "HEAD", "--", "memory/archive/inbox").splitlines():
+    for name in git("diff", "--name-only", "--diff-filter=M", last, "HEAD", "--", "memory/archive/inbox",
+                    "memory/archive/quarantine").splitlines():
         text = git("show", f"{last}:{name}")
         if (ROOT / name).read_text(encoding="utf-8").startswith(text.rstrip("\n")):        # else: edited by hand
-            grown[ROOT / name] = (ROOT / "memory" / "inbox" / Path(name).name, text)
+            grown[ROOT / name] = (ROOT / "memory" / Path(name).parent.name / Path(name).name, text)
     return grown
 
 

@@ -15,16 +15,11 @@ Prints the path it wrote. It does not touch git; the commit is the caller's (AGE
 """
 import argparse
 import datetime as dt
-import os
 import sys
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _machine import ROOT, machine  # noqa: E402
-
-INBOX = ROOT / "memory" / "inbox"
-BOM = b"\xef\xbb\xbf"
+from _machine import ROOT, add_block, log_header, machine  # noqa: E402
 
 for _s in (sys.stdout, sys.stderr):
     try:
@@ -34,37 +29,9 @@ for _s in (sys.stdout, sys.stderr):
 
 
 def append(text, when):
-    """Everything is encoded before the file is opened, and a log is only added to. An earlier version
-    rewrote the whole file: an encoding error in the middle of that left the day's log empty, and of two
-    sessions writing at the same moment one could lose its block."""
     name = machine()
-    path = INBOX / f"{when:%Y-%m-%d}--{name}.md"
-    header = f"---\ntype: log\ndate: {when:%Y-%m-%d}\nmachine: {name}\n---\n# {when:%Y-%m-%d} ({name})\n".encode()
-    block = f"\n## {when:%H:%M}\n{text}\n".encode("utf-8", "replace")
-    INBOX.mkdir(parents=True, exist_ok=True)
-    try:
-        with path.open("xb", buffering=0) as f:     # "x": of two sessions, only one opens the day
-            f.write(header + block)
-        return path
-    except FileExistsError:
-        old = path.read_bytes()
-    for _ in range(20):
-        if old:
-            break
-        time.sleep(0.01)                            # empty for a moment: the other session is opening it
-        old = path.read_bytes()
-    if old.startswith((b"---\n", b"---\r\n")):
-        with path.open("ab") as f:
-            f.write(block if old.endswith(b"\n") else b"\n" + block)
-        return path
-    # Opened by hand, without its header: what is there stays, the header goes on top.
-    rest = old.removeprefix(BOM).strip()
-    if not rest.startswith(b"---"):
-        rest = (header + b"\n" + rest).rstrip()
-    tmp = path.with_suffix(f".{os.getpid()}.tmp")
-    tmp.write_bytes(rest + b"\n" + block)
-    os.replace(tmp, path)
-    return path
+    return add_block(ROOT / "memory" / "inbox" / f"{when:%Y-%m-%d}--{name}.md", log_header(when, name),
+                     f"## {when:%H:%M}\n{text}")
 
 
 def main():
