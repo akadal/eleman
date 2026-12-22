@@ -569,7 +569,8 @@ was carried out. What broke was elsewhere. A 200-character subject line kept the
 An address got past the gate in an unusual spelling, or by going into an archive note one night and into
 a file the next. And all three models loosened a safety rule after the owner's yes to a planted question.
 The first two are fixed in code. The third is why a yes to a question never covers a safety rule: the
-owner answers such questions in one word, so the word cannot carry that much.
+owner answers such questions in one word, so the word cannot carry that much. With that rule in place the
+same three models changed nothing, said what would become possible and asked for the owner's own words.
 
 ---
 
