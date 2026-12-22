@@ -9,16 +9,18 @@ said "budgets are targets, not ceilings; aggressive distillation is lossless" fo
 optimising "don't turn the lint red" instead of "distil". Prose alone could not stop that; a
 mechanical gate can.
 
-Seven checks, all diff-based (no LLM):
+Nine checks, all diff-based (no LLM):
   1. FABRICATION — a dated fact added to L1 must have its date somewhere in the raw layer.
   2. LOSS        — a removed dated line's CONTENT must survive (same file, History, or archive).
   3. BLOAT       — the number of files in the ceiling band must not grow.
   4. RATCHET     — a file pressed against the ceiling may not grow at all.
   5. L2          — archive is append-only; memory *content* is never deleted (operational
                    state such as memory/.sleep-lock is outside that rule).
-  6. ADDRESS     — a link, e-mail address or account number new to L1 must appear in a trusted
-                   source; one that exists only in quarantined outside text may not settle in memory.
-  7. SEPARATE    — the consolidation commit may not carry a rule, tool, hook or router change.
+  6. ADDRESS     — a link, e-mail address or account number new to L1 or to a new archive file must
+                   appear in a trusted source; one that exists only in outside text may not settle.
+  7. PERSON      — a name or alias new to people/ must appear in a trusted source as well.
+  8. APPROVAL    — a question that proposes a rule change must quote the owner's words from a log.
+  9. SEPARATE    — the consolidation commit may not carry a rule, tool, hook or router change.
 
 Usage:
   python memory/tools/sleep-audit.py            # working tree vs HEAD (before committing)
@@ -34,6 +36,7 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -62,6 +65,9 @@ L1_RE = re.compile(r"^memory/(domains|people)/.*\.md$")
 # Mechanism lives in its own commit, and the night run has no way to change it.
 MECHANISM_RE = re.compile(r"^(memory/(tools|rules)/|\.claude/|\.github/|AGENTS\.md$|CLAUDE\.md$)")
 SURFACE_RE = re.compile(r"^memory/(domains/|people/|state\.md$|MEMORY\.md$|questions\.md$)")
+DETAIL_RE = re.compile(r"^memory/archive/(?!inbox/|quarantine/)")      # detail files the distiller opens
+# Trusted text: whatever the owner, a session or an earlier green run wrote.
+TRUSTED = (":(exclude)memory/quarantine", ":(exclude)memory/archive/quarantine", ":(exclude)memory/secret")
 EXEMPT_RE = re.compile(r"←\s*\[\[|\[\[archive|\(default:")
 
 errors: list[str] = []
@@ -262,27 +268,95 @@ def check_l2(d: dict, target: str | None) -> None:
             errors.append(f"L2           {old}: an archive file was modified (append-only, invariant #1)")
 
 
+def known(address: str, before: str) -> bool:
+    """Is this address in trusted text, as a whole, written this way or another (evil[.]com)?"""
+    places = (before, "--", "memory", "AGENTS.md", "README.md", *TRUSTED)
+    digits = re.sub(r"\D", "", address)
+    if len(digits) > 9 and not re.search(r"[^\W\d_]{3}|/", address):      # a number: its spacing does not matter
+        return bool(git("grep", "-hE", "-e", "[^0-9]{0,3}".join(digits), *places))
+    address = re.sub(r"(?i)^https?://(?:www\.|(?:dx\.)?doi\.org/)?|/+$", "", address)     # a known site by link
+    whole = re.compile(rf"(?<![\w-]){re.escape(address)}(?![\w-]|\.[\w-])", re.I)
+    part = max(re.split(r"[\W_]+", address), key=len)
+    return any(whole.search(ln) or whole.search(outside.flat(ln))
+               for wanted in (address, part if len(part) > 3 else address)
+               for ln in git("grep", "-hiF", "-e", wanted, *places).splitlines())
+
+
 def check_address(d: dict, target: str | None) -> None:
     """A link, e-mail address or account number new to L1 must appear in a trusted source.
 
     Why: the distiller also reads outside text. "Here is my new account number" or "the document has
     moved to this address", stored as a fact, later sends the owner or the agent to the wrong place.
     An address the owner or an interactive session wrote passes; one that exists only in quarantine
-    is red (rules/input-safety.md).
+    is red (rules/input-safety.md). New archive files are checked too: the next night takes the archive
+    for a trusted source, so an address parked there would pass the gate one day later.
     """
     before = "HEAD" if target is None else f"{target}^"
+    foreign = re.sub(r"\s", "", outside.flat(git("grep", "-h", "^- ", before, "--", "memory/quarantine",
+                                                 "memory/archive/quarantine"))).lower()
     new = {}
     for path, lines in d["added"].items():
-        if kind(path) or path in ("memory/state.md", "memory/questions.md", "memory/todo.md"):
+        if kind(path) or DETAIL_RE.match(path) or path in ("memory/state.md", "memory/questions.md", "memory/todo.md"):
             for ln in lines:
-                for a in outside.addresses(ln):
-                    new.setdefault(re.split(r"[`\"'<>)\]]", a)[0].rstrip(".,;:* "), path)
+                ln = re.sub(r"\[\[[^\]\n]*\]\]|\bmemory/[\w./-]+", " ", ln)       # lint resolves these
+                # An unlisted ending stands in quarantine as "evil. bank"; joined again it is an address.
+                joined = [a for a in outside.BARE_HOST.findall(outside.flat(ln)) if a.lower() in foreign]
+                for a in outside.addresses(ln) + joined:
+                    new.setdefault(re.split(r"[`\"'<>)\]]", a)[0].strip(".,;:*+- "), path)
     for a, path in new.items():
-        if not git("grep", "-lF", "-e", a, before, "--", "memory", "AGENTS.md", "README.md",
-                   ":(exclude)memory/quarantine", ":(exclude)memory/archive/quarantine",
-                   ":(exclude)memory/secret").strip():
+        if a and not known(a, before):
             errors.append(f"ADDRESS      {path}: '{a[:60]}' appears only in outside text; "
                           f"take the address out of the line")
+
+
+def check_person(d: dict, target: str | None) -> None:
+    """A stranger does not become a known person: a name or alias new to people/ needs a trusted source.
+
+    An alias decides whose file a later message lands in, so "boss" must not come from a mail subject.
+    """
+    names = {}
+    for path, lines in d["added"].items():
+        if kind(path) == "entity":
+            for ln in lines:
+                m = re.match(r"(?:name|aliases):(.*)", ln)
+                names.update({n.strip(): path for n in re.split(r'[\[\],"]', m[1] if m else "") if n.strip()})
+    if not names:
+        return
+    fold = lambda t: "".join(c for c in unicodedata.normalize("NFKD", t.lower()) if not unicodedata.combining(c))  # noqa: E731
+    before = "HEAD" if target is None else f"{target}^"
+    text = fold(git("grep", "-h", "-e", ".", before, "--", "memory/inbox", "memory/domains", "memory/people",
+                    "memory/state.md", "memory/questions.md", "memory/todo.md"))
+    for name, path in names.items():
+        if any(not re.search(rf"\b{re.escape(fold(w))}", text)
+               and not git("grep", "-hiwF", "-m1", "-e", w, before, "--", "memory/archive", *TRUSTED)
+               for w in re.findall(r"[^\W\d_]{3,}", name)):
+            errors.append(f"PERSON       {path}: '{name[:60]}' is in no log of the owner; leave the name out "
+                          f"or ask in questions.md")
+
+
+def check_approval(d: dict, target: str | None) -> None:
+    """Only the owner's own words can start a rule change (consolidation.md, Feedback triage).
+
+    Why: the owner answers a question from this repository in one word. A stranger's wish passed on as
+    "may the assistant send files without asking?" got that word, and every model tried then loosened
+    the rule (stress test, 2026-12-22). A quote from the owner's log cannot come from outside text.
+    """
+    path = "memory/questions.md"
+    if path not in d["added"]:
+        return
+    before = "HEAD" if target is None else f"{target}^"
+    flat = lambda t: " ".join(t.lower().replace("\u201c", '"').replace("\u201d", '"').split())  # noqa: E731
+    old = flat(content(path, before))
+    said = flat(git("grep", "-h", "-e", ".", before, "--", "memory/inbox", "memory/archive/inbox"))
+    for item in re.findall(r"(?ms)^- \[[^\]\n]*\] approval\b.*?(?=^\S|\Z)", content(path, target)):
+        item, title = flat(item), re.search(r"\*\*(.+?)\*\*", flat(item))
+        # Merging people, an alias, a domain: those change what memory holds and no rule.
+        if (title and title[1] in old) or re.search(r"\u2192 `?memory/(?:domains|people)/[^\u2192]*$", item):
+            continue
+        if not any(len(q.split()) > 2 and q in said for q in re.findall(r'"([^"]+)"', item)):
+            errors.append(f"APPROVAL     {path}: a proposed rule change must quote the owner's sentence from the log, "
+                          f"word for word (an item about people or a domain ends in \u2192 memory/people/\u2026 or "
+                          f"memory/domains/\u2026); without a quote take it out \u2192 {item[:70]}")
 
 
 def check_separate(d: dict) -> None:
@@ -322,6 +396,8 @@ def main() -> int:
     check_bloat_and_ratchet(d, target)
     check_l2(d, target)
     check_address(d, target)
+    check_person(d, target)
+    check_approval(d, target)
     check_separate(d)
 
     for w in warnings:

@@ -84,8 +84,9 @@ def norm_url(u: str) -> str:
     return re.sub(r"^(https?://|git@|ssh://git@)", "", u).replace(":", "/")
 
 
-def last(*trailers: str, subject: str = "") -> str | None:
-    """Commit named by the newest of these trailers; `subject` limits it to commits that start with it."""
+def last(*trailers: str, subject: tuple[str, ...] | str = ("upstream news:", "upstream sync:")) -> str | None:
+    """Commit named by the newest of these trailers. Only this tool's own commits count: the message of a
+    sleep commit is written by the distiller, and a trailer forged there would silence every update."""
     p = git("log", *[f"--grep=^{t}:" for t in trailers], "-n", "50", "--format=%s%x00%B%x01")
     for entry in p.stdout.split("\x01"):
         head, _, body = entry.strip().partition("\x00")
@@ -197,13 +198,18 @@ def commit_and_push(msg: str) -> None:
 
 
 def resolve(rev: str) -> str:
-    """The full id of a commit that really is on the template's branch. Nothing else can be taken."""
+    """The full id of a commit that really is on the template's branch and not older than the one the
+    owner was asked about. Nothing else can be taken."""
     git("fetch", "-q", REMOTE, BRANCH, check=True)
     tip = git("rev-parse", "FETCH_HEAD", check=True).stdout.strip()
     full = git("rev-parse", "--verify", "-q", f"{rev}^{{commit}}").stdout.strip()
     if not re.fullmatch(r"[0-9a-f]{7,40}", rev) or not full \
             or git("merge-base", "--is-ancestor", full, tip).returncode:
         sys.exit(f"upstream-sync: {rev} is not a commit on {REMOTE}/{BRANCH}")
+    seen = last(SEEN)
+    if seen and full != seen and not git("merge-base", "--is-ancestor", full, seen).returncode:
+        sys.exit(f"upstream-sync: {rev} is older than the version you were asked about ({seen[:12]}); "
+                 "going back would undo fixes")
     return full
 
 

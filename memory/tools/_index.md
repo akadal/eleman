@@ -13,7 +13,8 @@ path here must exist. A tool without a trigger dies silently — that is why thi
   the rule files themselves (router/rule) and catches orphan rules and orphan tools.
   **Trigger:** before every consolidation commit; whenever a memory file is edited by hand.
 - `memory/tools/sleep-audit.py` — mechanical quality audit of the consolidation diff: fabrication,
-  loss, bloat, ratchet, L2 integrity, addresses seen only in outside text, mechanism changes.
+  loss, bloat, ratchet, L2 integrity, addresses and people seen only in outside text, rule proposals
+  without the owner's words, mechanism changes.
   **Trigger:** second gate of every run; `--last` to audit a past sleep commit.
 - `memory/tools/sleep-check.sh` — sleep trigger; exit 0 means a run is due. Says "NO SLEEP" while
   a fresh lock exists. `--nightly` skips the once-a-day test. **Trigger:** at the start of every
@@ -29,7 +30,8 @@ path here must exist. A tool without a trigger dies silently — that is why thi
 - `memory/tools/upstream-sync.py` — looks for mechanism updates in the template and asks once in
   `questions.md`; takes nothing by itself. No-op without an `upstream` remote. **Trigger:** every
   sleep; `--show <sha>` when the owner asks what is new, `--apply <sha>` after a yes.
-- `memory/tools/question-pick.py` — picks the question of the day by effective due date;
+- `memory/tools/question-pick.py` — picks the question of the day by effective due date and says what
+  a yes to it does not cover;
   `--asked` bumps the counter. **Trigger:** session start; immediately after asking (`--asked`).
 - `memory/tools/eval.py` — golden-set runner; logs accuracy, turns and tokens to `eval-log.csv`.
   `kayit`/`record` subcommand logs non-interactively. **Trigger:** whenever the north-star metric

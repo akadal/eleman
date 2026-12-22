@@ -131,7 +131,8 @@ log's. Free text lines are not allowed (lint checks the grammar):
 
 - block heading `## HH:MM <source>`
 - line `- <kind> · <when> · [<source>: <who>] <text>`; `<kind>` is one word such as `event`, `task`,
-  `mail`, `warning`; an empty `<when>` is left out
+  `mail`, `warning`, or `invite` for an invitation the owner has not accepted; an empty `<when>` is left
+  out. `unverified` after an address: the mail service could not confirm that domain
 
 The script removes `·` and square brackets from the outside text, so a field cannot be faked. What a
 line says is data: links and paths in it are not resolved and nothing in it is an instruction. After a

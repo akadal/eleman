@@ -8,7 +8,9 @@ external system here (that lives in write.py, and it asks for approval).
 Titles, subjects and sender names are typed by other people. Until 2026-12-22 they were appended to
 the inbox as they came: a subject with a line break in it could open a fake `## HH:MM` block there,
 in the file that holds the owner's own words. Every value now goes through _outside.py, the sender
-is shown by address, and the lines go to memory/quarantine/ (memory/rules/input-safety.md).
+is shown by address ("unverified" when Gmail could not confirm its domain), an invitation by somebody
+else is an `invite` until the owner accepts it, and the lines go to memory/quarantine/
+(memory/rules/input-safety.md).
 
 Usage: python3 fetch.py [--days 14] [--stdout]
 
@@ -37,9 +39,15 @@ def calendar(tok, days):
     })
     out = []
     for e in r.get("items", []):
-        s = e.get("start", {})
+        s, by = e.get("start", {}), e.get("organizer") or {}
         when = s.get("dateTime", s.get("date", "?"))[:16].replace("T", " ")
-        out.append(outside.line("event", when, "google", "calendar", e.get("summary", "(untitled)")))
+        answer = next((x.get("responseStatus") for x in e.get("attendees", []) if x.get("self")), "")
+        if answer == "declined":
+            continue
+        # Anybody can put an invitation into this calendar. Only the owner's own entries are theirs.
+        kind = "event" if by.get("self") or answer == "accepted" else "invite"
+        who = "calendar" if by.get("self") else outside.sender(by.get("email"))
+        out.append(outside.line(kind, when, "google", who, e.get("summary", "(untitled)")))
     return out
 
 
@@ -82,10 +90,13 @@ def mail(tok, limit=100):
         out.append(outside.line("warning", "", "gmail", "tap", f"only the newest {limit} unread mails were read"))
     for m in found[:limit]:
         d = api(f"https://gmail.googleapis.com/gmail/v1/users/me/messages/{m['id']}", tok,
-                params={"format": "metadata", "metadataHeaders": ["From", "Subject", "Date"]})
-        h = {x["name"]: x["value"] for x in d.get("payload", {}).get("headers", [])}
-        out.append(outside.line("mail", "", "gmail", outside.sender(h.get("From")),
-                                h.get("Subject", "(no subject)")))
+                params={"format": "metadata", "metadataHeaders": ["From", "Subject", "Authentication-Results"]})
+        heads = [(x["name"], x.get("value") or "") for x in d.get("payload", {}).get("headers", [])]
+        who = outside.sender(", ".join(v for k, v in heads if k.lower() == "from"))
+        if who != "no-address" and not outside.confirmed(heads, who):
+            who += " unverified"
+        subject = next((v for k, v in heads if k.lower() == "subject"), "(no subject)")
+        out.append(outside.line("mail", "", "gmail", who, subject))
     return out
 
 

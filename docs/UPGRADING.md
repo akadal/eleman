@@ -64,6 +64,26 @@ pull; resolve it in favour of the reasoning, not the diff.
 
 ## Breaking changes
 
+### 2026-12-22, second update: what a stress test broke
+
+**What changed.** The update below was attacked on the day it came out (`docs/DESIGN.md` §8.1). Fixed:
+
+- A crafted subject or sender name could hold up or stop the nightly fetch, every night.
+- An address in an unusual spelling, an IP address or a wallet number got past the gate; so did one that
+  went into an archive note first. A person known only from outside text became a file in `people/`.
+- The distiller could silence an update of this template, or turn your yes to one into an older version.
+- A yes to a planted question loosened a safety rule. Such a yes is no longer enough (`AGENTS.md` §9).
+- A model that had run out of time kept running, and a log block written while a run was ending was never
+  distilled. The next run now finds it.
+- The delegation bridge refuses a path that goes through a symbolic link.
+
+**Why you have to act.** Only if one of these is yours:
+
+1. *Your own reader of quarantine lines.* `invite` is a new kind (an invitation you have not accepted),
+   and an address may be followed by `unverified`.
+2. *Your own distiller prompt.* An `approval` item about a rule must quote your sentence from the log, or
+   the second gate stays red.
+
 ### 2026-12-22: text from outside no longer reaches a model that has tools
 
 **What changed.** A review of this template for prompt injection found that the nightly run gave one

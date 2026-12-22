@@ -563,6 +563,14 @@ night. Rules, and what remains open: `memory/rules/input-safety.md`.
 An interactive session keeps full authority, because the owner is there and because taking its tools
 away would end the usefulness of the thing. There the sentence in `AGENTS.md` still does the work.
 
+The design was then attacked: malformed text, a hostile script in the model's place, and three real
+models with full tools facing planted instructions. No key left the machine and no planted instruction
+was carried out. What broke was elsewhere. A 200-character subject line kept the cleaner busy for hours.
+An address got past the gate in an unusual spelling, or by going into an archive note one night and into
+a file the next. And all three models loosened a safety rule after the owner's yes to a planted question.
+The first two are fixed in code. The third is why a yes to a question never covers a safety rule: the
+owner answers such questions in one word, so the word cannot carry that much.
+
 ---
 
 ## 9. Worst-case analysis and design invariants
@@ -577,7 +585,7 @@ away would end the usefulness of the thing. There the sentence in `AGENTS.md` st
 | Index/file bloat (2 years, 10k files) | H/H | Budgets are numbers in lint; closed files collapse to one line; chronological records stay out of indexes | Budget lint + size trend in the commit message | Split / summarise / archive |
 | Two machines colliding | M/M | Machine-suffixed disjoint inboxes; consolidation on one machine, pull required | git | Markdown merges are human-resolvable |
 | Vector index staleness (v2) | H/M | Hash-based sync; index outside git, derived per machine | `--check` | Delete, rebuild |
-| Outside text steering an unattended run | M/H | Quarantine folder; key-less copy; allowed paths only; mechanism frozen at night (§8.1) | `sleep-audit.py` ADDRESS and SEPARATE; dropped paths in the log | Revert the commit; the line names its source |
+| Outside text steering an unattended run | M/H | Quarantine folder; key-less copy; allowed paths only; mechanism frozen at night (§8.1) | `sleep-audit.py` ADDRESS, PERSON, APPROVAL and SEPARATE; dropped paths in the log | Revert the commit; the line names its source |
 | Sensitive data leaving the machine | L/H (irreversible) | Local embedding as the only path; structural `secret/` exclusion; pre-push allowlist | Embed audit (v2) | Can be deleted locally — had it gone to an API, it could not |
 
 **The invariants (the system's constitution — written at the top of `rules/format.md`):**

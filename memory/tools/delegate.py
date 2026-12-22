@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """delegate.py - hand bulk work to an external agent CLI (AGENTS.md section 12).
 
-WHY: high-volume, low-judgement work (screening a result list, reading mail, scanning a
-codebase, batch summarising) burns the main session's context for very little thinking. An
+WHY: high-volume, low-judgement work (screening a result list, scanning your own codebase,
+batch summarising) burns the main session's context for very little thinking. An
 external agent CLI reads those fifty files in ITS OWN context and hands back ten lines. The
 main context stays clean and the work is billed to whatever subscription you already pay for.
 
@@ -213,8 +213,16 @@ def left_out(folder: str, names: list) -> set:
     return {n for n in names if n.lower() in ("secret", ".git") or (Path(folder) / n).is_symlink()}
 
 
+def linked(p: Path) -> bool:
+    """Is the named path, or a folder on the way to it, a symbolic link? In a clone it may point at any
+    folder of yours. Links that root owns are the system's (/tmp on macOS)."""
+    return p.is_symlink() or any(x.is_symlink() and x.lstat().st_uid for x in p.parents)
+
+
 def safe_path(p: Path) -> Path:
     """The working directory must be a clone or live outside the repo; use --give for memory."""
+    if linked(p):
+        sys.exit(f"delegate: {p} goes through a symbolic link; give the real path.")
     p = p.resolve()
     if not p.is_dir():
         sys.exit(f"delegate: no such directory: {p}")
@@ -235,7 +243,9 @@ def stage(paths: list) -> Path:
         sys.exit(f"delegate: {why}")
 
     for raw in paths:
-        src = (ROOT / raw).resolve() if not Path(raw).is_absolute() else Path(raw).resolve()
+        if linked(ROOT / raw):          # an absolute path stays as it is
+            stop(f"{raw} goes through a symbolic link; give the real path.")
+        src = (ROOT / raw).resolve()
         if not src.exists():
             stop(f"no such path: {raw}")
         if any(same(x, FORBIDDEN) for x in (src, *src.parents)):
