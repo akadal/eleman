@@ -46,6 +46,11 @@ key, send anything anywhere except to the model provider, or change a rule, a to
    `approval`. News from the template lands there too, and the files are taken only after the owner
    says yes (`upstream-sync.py --apply`).
 
+9. **What was said in a session is split by who wrote it** (`session-capture.py`). The owner's messages go
+   to the inbox; the assistant's answers go to quarantine, because the model that wrote them may have read
+   a page or a mail. Who wrote a message is the harness's own mark, never something found in a text. No
+   model summarises a session into the inbox.
+
 ## Adding a tap
 
 Write a stdlib script that fetches, builds each line with `_outside.line()` and hands the list to
@@ -64,4 +69,7 @@ machine, gitignored) so the nightly run calls it. A tap never writes to `inbox/`
 - The copy limits what the model can reach through the repository. What it can reach outside the copy
   depends on its command: Claude Code is started with file tools only and restricted to the copy.
   Give any other CLI the same limits, or run it as an OS user that cannot read your home folder.
+- With session capture on: a short text of somebody else's that the owner pastes, where the harness does
+  not mark it as pasted, counts as the owner's word. A password typed without a word that gives it away is
+  copied into the private repository.
 - An interactive session can reach every key on the machine it runs on.

@@ -6,6 +6,8 @@ harnesses keep the prose rules; nothing here is required.
 - **Session start** (AGENTS.md §0.3): `memory/tools/session-start.sh` runs by itself when a session opens,
   and what it prints is in the context before your first message. After a compaction only the reply rules
   come back: in the reference deployment they were the first thing a long session forgot.
+- **Session capture** (`memory/tools/session-capture.py`, off until the owner says yes) needs no hook of
+  its own: the session start above copies what was said in earlier sessions of this repository.
 - `autoMemoryEnabled: false` is not a hook but belongs here: Claude Code keeps notes of its own outside the
   repository, and with them switched off there is one memory, the one you can read.
 - `read-path-guard.py` (PreToolUse on `Read`): a read of a non-existent path inside `memory/` is

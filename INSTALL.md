@@ -123,6 +123,12 @@ a sensible guess from the hostname and let them correct it. Write it to `memory/
 gitignored, because it is per-machine and must not sync. A cloud container loses that file with every
 new session: set the variable `ASSISTANT_MACHINE` in its environment instead.
 
+**Under Claude Code, ask one more thing in the same message:** may a script copy what they type in sessions
+here into the inbox, so that nothing is lost when you forget to log it? Say what it means: their messages,
+word for word, stay in this private repository for good; messages that mention a password or a key are left
+out, but a bare password is not recognised. Only a clear yes turns it on, in step 5, once `memory/MEMORY.md`
+exists: `python3 memory/tools/session-capture.py --on`. "Skip" means off.
+
 ### Step 5 — Write the memory core
 
 Now create the files. Templates are in `setup/templates/`; `memory/rules/format.md` is the schema

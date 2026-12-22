@@ -14,14 +14,17 @@ path here must exist. A tool without a trigger dies silently — that is why thi
   session, by hand or as a hook (`integrations/claude-code/README.md`).
 - `memory/tools/inbox-append.py` — adds a `## HH:MM` block to today's log and opens the file with its
   header. **Trigger:** every write to the inbox; never `cat >>`.
-- `memory/tools/_machine.py`, `memory/tools/python-find.sh` — the machine's name; a Python that runs.
-  **Trigger:** called by the other tools.
+- `memory/tools/session-capture.py` — copies finished sessions into the intake, without a model: the
+  owner's messages to the inbox, the answers to quarantine. Off until `--on`. **Trigger:**
+  `session-start.sh`, `sleep-run.sh`.
+- `memory/tools/_machine.py`, `memory/tools/python-find.sh` — the machine's name and the write to a
+  day's file; a Python that runs. **Trigger:** called by the other tools.
 - `memory/tools/lint.py` — schema, link targets, alias uniqueness, character budgets; also the rule
   files themselves, orphan rules, orphan tools, project files in the archive.
   **Trigger:** before every consolidation commit; whenever a memory file is edited by hand.
 - `memory/tools/sleep-audit.py` — mechanical quality audit of the consolidation diff: fabrication,
-  loss, bloat, ratchet, L2 integrity, addresses and people seen only in outside text, rule proposals
-  without the owner's words, mechanism changes.
+  loss, bloat, ratchet, L2 integrity, addresses and people from outside text, unquoted rule proposals,
+  mechanism changes.
   **Trigger:** second gate of every run; `--last` to audit a past sleep commit.
 - `memory/tools/sleep-check.sh` — exit 0 means a consolidation is due; never while a fresh lock exists.
   `--nightly` skips the once-a-day test. **Trigger:** `session-start.sh` and `sleep-run.sh`.
@@ -42,8 +45,8 @@ path here must exist. A tool without a trigger dies silently — that is why thi
   `record` logs non-interactively. **Trigger:** after a change in schema or distillation, and when the
   newest row in `eval-log.csv` is more than 30 days old (put a monthly reminder in your calendar).
 - `memory/tools/session-wrapup.py` — closes a session on purpose: the agent's own wrap-up goes to the
-  inbox with a `(wrapup)` trace, then lint, commit, push. Not a consolidation; it stamps the block when
-  other sessions were open. **Trigger:** the owner says the session is over ("wrap up", "stop"). Bind a
+  inbox with a `(wrapup)` trace, then lint, commit, push. **Trigger:** the owner says the session is
+  over ("wrap up", "stop"). Bind a
   slash command to it if your harness has them.
 - `memory/tools/golden-set.md` — the versioned question set; an old question is never removed.
 - `memory/tools/memory-recall.py` — recall without navigation: finds the 5 closest chunks with a local

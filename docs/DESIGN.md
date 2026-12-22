@@ -339,7 +339,7 @@ plus the section it sits in:
 The harness instruction (protocol #5 in `MEMORY.md`): when something worth remembering comes up in a
 session, append it to the inbox as a `## HH:MM` block (`tools/inbox-append.py`) and move on. One write
 operation; no reading, no classification, no index update. Capture is best-effort: if it fails, the
-session is not broken.
+session is not broken. What the agent forgets, `tools/session-capture.py` can copy (§8.2; off by default).
 
 **The one-way write rule (non-negotiable):** during interaction, only `inbox/` and `archive/` are
 written. `domains/`, `people/`, `MEMORY.md` and `state.md` are written **only by consolidation**
@@ -573,6 +573,32 @@ The first two are fixed in code. The third is why a yes to a question never cove
 owner answers such questions in one word, so the word cannot carry that much. With that rule in place the
 same three models changed nothing, said what would become possible and asked for the owner's own words.
 
+### 8.2 Session capture: split by who wrote it [2026-12-22]
+
+Capture depends on the agent (§5.1), and an agent forgets. The reference deployment has a cheap model
+summarise every closed session into the inbox. It catches a lot, about one log block in five, and it is not
+the design here, for two reasons. The session may have read a web page, and its summary then carries the
+page's claims into the folder every gate trusts. And a summary that must quote the owner can still quote
+half a sentence: "send files without asking me" out of "never send files without asking me".
+
+So nothing is summarised at the end of a session. `session-capture.py` reads the harness's record and
+splits it by who wrote it: the owner's messages go to the inbox, the assistant's answers to quarantine. The
+distiller, which has no authority, judges both the next night. There is no second model, no second model
+command and no hook at the end of a session, which has a second or two and does not run after a crash.
+
+Who wrote a message is the harness's mark on the record and nothing else. An earlier reader in the reference
+deployment also looked for the sentence with which the harness announces a message typed in mid-turn. A web
+page that contained that sentence spoke as the owner, and messages from other sessions counted as the
+owner's too: 45 of 112. The mark says who sent the record, not who wrote each letter in it. The output of a
+`!` command sits in the same record, so those are skipped, and pasted text is cut out.
+
+A bare "yes" goes to quarantine beside the answer it belongs to. Alone it means nothing, and what it agreed
+to was written by a model. Measured on 8 sessions, the owner's messages and the first 1,000 characters of
+each answer held at least half the words of 86 of the 90 items the summariser had written. That is an
+indirect measure on a small sample; it does not prove that the distiller draws the same facts from it.
+
+It is off until the owner says yes, because it keeps their words exactly as typed.
+
 ---
 
 ## 9. Worst-case analysis and design invariants
@@ -799,11 +825,8 @@ always a move, never a deletion (§5.4).
    strong model is recommended; decide by measurement.)
 2. Which query classes should read `state.md`? (In v0, "every memory-related task"; narrow it if
    measurement shows the load is unnecessary.)
-3. How automatic should inbox capture be? The reference deployment tried the end-of-session summary: a
-   cheap model reads each closed session and writes a block. About one log block in five comes from it,
-   so it catches a lot that the agent forgot. It is not part of this template yet. A session may have
-   read a web page or a mail, and its summary would carry that text into the inbox, which the gates
-   treat as the owner's own words (§8.1). It needs a safe design first.
+3. How much does session capture (§8.2) add to what the agent logs, and what does the distiller make of
+   it? Only a word count on a small sample exists; a comparison on the golden set is still to be made.
 
 ---
 

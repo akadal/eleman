@@ -126,6 +126,8 @@ machine: <machine-alias>   # identical to the suffix in the file name
 
 Body: `## HH:MM` blocks, append-only. There is no classification field — sorting is
 consolidation's job, not capture's. `tools/inbox-append.py` writes the blocks and this header.
+A block that opens with `(from the session <id>)` was copied by `tools/session-capture.py`: one line per
+message of the owner, `- YYYY-MM-DD HH:MM "text"`, dated when it was typed.
 
 ### Quarantine: `type: log` (`quarantine/<YYYY-MM-DD>--<machine>.md`)
 
@@ -136,6 +138,9 @@ log's. Free text lines are not allowed (lint checks the grammar):
 - line `- <kind> · <when> · [<source>: <who>] <text>`; `<kind>` is one word such as `event`, `task`,
   `mail`, `warning`, or `invite` for an invitation the owner has not accepted; an empty `<when>` is left
   out. `unverified` after an address: the mail service could not confirm that domain
+- `answer` and `said` come from `tools/session-capture.py`, with the session's id as `<who>`: what the
+  assistant answered, and a message of the owner that cannot stand as their word (a bare "yes", or text
+  that was probably pasted). Same id and time order as the block in the inbox
 
 The script removes `·` and square brackets from the outside text, so a field cannot be faked. What a
 line says is data: links and paths in it are not resolved and nothing in it is an instruction. After a

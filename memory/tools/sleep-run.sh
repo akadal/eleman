@@ -71,6 +71,12 @@ sync_repo() {
 }
 sync_repo || { log "ERROR pull failed (real conflict or no network) — run aborted"; exit 2; }
 
+# What was said in earlier sessions on this machine, before the inbox is counted (off until the owner
+# says yes). It commits what it writes; the push below takes it along.
+if [ -z "$DRY" ] && [ "$(git symbolic-ref --short -q HEAD)" = main ]; then
+  "$PY" memory/tools/session-capture.py >> "$LOG" 2>&1 || log "WARN session-capture failed — consolidation goes on"
+fi
+
 # --- 2. is it due ---------------------------------------------------------
 if [ -z "$FORCE" ]; then
   REASON=$(sh memory/tools/sleep-check.sh --nightly)

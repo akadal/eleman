@@ -59,7 +59,16 @@ elif [ -n "$(git ls-files --unmerged)" ]; then
 fi
 [ "$BRANCH" = main ] || echo "branch: ${BRANCH:-none}; the work still lands on main (AGENTS.md §0.1)"
 
-# --- 2. nothing stays behind on this machine ------------------------------
+# --- 2. what was said in earlier sessions ----------------------------------
+# Before the push, so it goes out with it; before the sleep check, so the check counts it. Off until the
+# owner says yes (session-capture.py). A stale copy is not written to.
+. memory/tools/python-find.sh
+PY=$(find_python) || PY=""
+if [ -n "$PY" ] && [ -z "$STALE" ] && [ "$BRANCH" = main ] && [ -z "$(git ls-files --unmerged)" ]; then
+  "$PY" memory/tools/session-capture.py
+fi
+
+# --- 3. nothing stays behind on this machine ------------------------------
 if [ -n "$ORIGIN" ] && [ -z "$STALE" ] && [ "$BRANCH" = main ] && [ -n "$(git log --oneline FETCH_HEAD..HEAD)" ]; then
   if [ "$ORIGIN" = "$(git remote get-url upstream 2>/dev/null)" ]; then
     echo "STOP: origin is the public template. Nothing personal is pushed there (AGENTS.md §9); ask the owner."
@@ -70,16 +79,15 @@ if [ -n "$ORIGIN" ] && [ -z "$STALE" ] && [ "$BRANCH" = main ] && [ -n "$(git lo
   fi
 fi
 
-# --- 3. is a consolidation due --------------------------------------------
+# --- 4. is a consolidation due --------------------------------------------
 DUE=$(sh memory/tools/sleep-check.sh)
 echo "consolidation: ${DUE:-not due}"
 case "$DUE" in "SLEEP DUE"*) echo "  Run 'sh memory/tools/sleep-run.sh --force' before the actual work (AGENTS.md §6)." ;; esac
 
-# --- 4. one question ------------------------------------------------------
-. memory/tools/python-find.sh
-[ -z "$STALE" ] && PY=$(find_python) && "$PY" memory/tools/question-pick.py
+# --- 5. one question ------------------------------------------------------
+[ -z "$STALE" ] && [ -n "$PY" ] && "$PY" memory/tools/question-pick.py
 
-# --- 5. the rules for every reply -----------------------------------------
+# --- 6. the rules for every reply -----------------------------------------
 echo
 cat memory/rules/reply.md
 exit 0

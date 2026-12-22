@@ -64,6 +64,28 @@ pull; resolve it in favour of the reasoning, not the diff.
 
 ## Breaking changes
 
+### 2026-12-22, fourth update: session capture, and two gaps in the nightly gates
+
+**What changed.**
+
+- `memory/tools/session-capture.py` is new and **off**. It copies what was said in finished Claude Code
+  sessions into the intake, so that a thing the assistant forgot to log is not lost: your messages to the
+  inbox, its answers to quarantine. It calls no model. Why it is built like that: `docs/DESIGN.md` §8.2.
+- `sleep-audit.py`: a proposed rule change has to quote a whole sentence of yours. A piece of one was
+  enough, so "never send files without asking me" could carry "send files without asking me".
+- `sleep-audit.py`: a new person needs your log, a person's file or a document a session put into the
+  archive. A name from a mail that one night left in `state.md` could open its own file the next night.
+- Two taps or sessions writing to quarantine at the same moment no longer lose a block.
+
+**Why you have to act.** You do not. To switch capture on, run
+`python3 memory/tools/session-capture.py --on` and commit `memory/.capture-sessions`; every machine that
+pulls it takes part from that moment, older sessions are not read. Your messages then stay in the
+repository word for word. Messages that mention a password or a key are left out, but a bare password is
+not recognised. `--off` stops it; what was copied stays.
+
+If a night turns red with PERSON for somebody you know, the name stood only in distilled files. Mention the
+person in a session, or write them into `people/` yourself.
+
 ### 2026-12-22, third update: rules and small tools from daily use
 
 **What changed.** What proved itself in the reference deployment and is of use to anybody was brought
