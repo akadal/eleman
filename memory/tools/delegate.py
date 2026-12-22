@@ -33,7 +33,8 @@ vendor. So the repository root can NEVER be the working directory. Two legitimat
   --give PATH   named paths are staged into a scratch directory and the agent sees ONLY those
 
 memory/secret/ is hard-blocked in both modes. Paths that look like third-party data produce a
-warning: whether that leaves your machine is your call, not the tool's.
+warning: whether that leaves your machine is your call, not the tool's. Symbolic links are never
+staged: a cloned repository could use one to point at the secret folder and have it sent out.
 
 Usage:
   python memory/tools/delegate.py --path ../some-clone "scan this and report X"
@@ -149,10 +150,12 @@ TEXT_CAP, FILE_CAP = 600_000, 60_000
 
 def gather(cwd: Path) -> str:
     """Text files under cwd as one body, for engines that cannot open files themselves."""
-    parts, total = [], 0
+    parts, total, root = [], 0, cwd.resolve()
     for f in sorted(cwd.rglob("*")):
         if not f.is_file() or {".git", "node_modules", "secret"} & set(f.parts):
             continue
+        if f.is_symlink() or root not in f.resolve().parents:
+            continue                # a link in a cloned repository could point at the secret folder
         try:
             t = f.read_text(encoding="utf-8")[:FILE_CAP]
         except (UnicodeDecodeError, OSError):
@@ -197,12 +200,25 @@ def run_http(spec: dict, model: str, prompt: str, cwd: Path, limit: int):
                f"cost {u.get('cost')}]")
 
 
+def same(a: Path, b: Path) -> bool:
+    """Same directory, whatever the letter case (memory/SECRET is memory/secret on macOS and Windows)."""
+    try:
+        return a.samefile(b)
+    except OSError:
+        return a == b
+
+
+def left_out(folder: str, names: list) -> set:
+    """Never staged: .git, secret, and every symbolic link."""
+    return {n for n in names if n.lower() in ("secret", ".git") or (Path(folder) / n).is_symlink()}
+
+
 def safe_path(p: Path) -> Path:
     """The working directory must be a clone or live outside the repo; use --give for memory."""
     p = p.resolve()
     if not p.is_dir():
         sys.exit(f"delegate: no such directory: {p}")
-    if p == FORBIDDEN or FORBIDDEN in p.parents or str(FORBIDDEN).startswith(str(p) + os.sep):
+    if any(same(x, FORBIDDEN) for x in (p, *p.parents)) or any(same(p, x) for x in FORBIDDEN.parents):
         sys.exit(f"delegate: {p} can see memory/secret; refusing (invariant 9).")
     if p == ROOT or ROOT in p.parents:
         sys.exit(f"delegate: a directory inside this repository cannot be --path. "
@@ -213,17 +229,22 @@ def safe_path(p: Path) -> Path:
 def stage(paths: list) -> Path:
     """Copy the named paths into a scratch directory; the agent sees only those."""
     dest = Path(tempfile.mkdtemp(prefix="delegate-"))
+
+    def stop(why: str):
+        shutil.rmtree(dest, ignore_errors=True)
+        sys.exit(f"delegate: {why}")
+
     for raw in paths:
         src = (ROOT / raw).resolve() if not Path(raw).is_absolute() else Path(raw).resolve()
-        if src == FORBIDDEN or FORBIDDEN in src.parents:
-            shutil.rmtree(dest, ignore_errors=True)
-            sys.exit(f"delegate: memory/secret never leaves this machine ({raw}).")
         if not src.exists():
-            shutil.rmtree(dest, ignore_errors=True)
-            sys.exit(f"delegate: no such path: {raw}")
+            stop(f"no such path: {raw}")
+        if any(same(x, FORBIDDEN) for x in (src, *src.parents)):
+            stop(f"memory/secret never leaves this machine ({raw}).")
+        if any(same(src, x) for x in FORBIDDEN.parents):
+            stop(f"the repository root and memory/ are not staged whole ({raw}); name a file or subfolder.")
         inner = dest / src.name
         if src.is_dir():
-            shutil.copytree(src, inner, ignore=shutil.ignore_patterns("secret", ".git"))
+            shutil.copytree(src, inner, ignore=left_out)
         else:
             shutil.copy2(src, inner)
         if any(h in str(src).lower() for h in SENSITIVE):
