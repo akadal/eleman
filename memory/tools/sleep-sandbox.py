@@ -153,6 +153,17 @@ def pull_sources(home):
 
 # --- 2. copy ---------------------------------------------------------------
 
+@contextlib.contextmanager
+def temporary_folder():
+    """tempfile.TemporaryDirectory(ignore_cleanup_errors=True) needs Python 3.10, and the python3 of macOS
+    is 3.9: there every run died at this point."""
+    tmp = tempfile.mkdtemp(prefix="sleep-copy-")
+    try:
+        yield Path(tmp)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def make_copy(dest):
     """HEAD without secret/, tools/, .git and .claude (git archive: untracked files stay out too)."""
     p = subprocess.Popen(["git", "archive", "--format=tar", "HEAD", "--", "AGENTS.md", "memory",
@@ -415,8 +426,8 @@ def consolidate(a):
     for turn in range(3):
         # A fresh copy every round: what a round leaves beside the allowed paths (a settings file of the
         # model command, say) must not be there when the next one starts.
-        with tempfile.TemporaryDirectory(prefix="sleep-copy-", ignore_cleanup_errors=True) as tmp:
-            copy = Path(tmp) / "repo"
+        with temporary_folder() as tmp:
+            copy = tmp / "repo"
             copy.mkdir()
             make_copy(copy)
             lay(taken, copy)

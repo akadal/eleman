@@ -87,7 +87,8 @@ def mark_asked(item: dict) -> None:
     else:
         ln = ln.replace(" — ", f" · asked {n} — ", 1)
     lines[item["line_no"]] = ln
-    QUESTIONS.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    with QUESTIONS.open("w", encoding="utf-8", newline="\n") as f:      # write_text(newline=) needs Python 3.10
+        f.write("\n".join(lines) + "\n")
 
 
 def main() -> int:
