@@ -27,6 +27,7 @@ What somebody using eleman notices, newest first. What you have to do after an u
 
 - With Python 3.9, the `python3` that comes with the macOS developer tools, `question-pick.py --asked` failed,
   and since 22 December 2026 no consolidation ran.
+- On Windows two sessions that wrote to the same log at the same moment could lose a block.
 - `lint.py` accepted a required field with nothing after it (`summary:`).
 - `sleep-audit.py`, run by hand before a commit, did not look into a folder that was new.
 - `sleep-audit.py` did not recognise the first sentence of an inbox block as a whole sentence, so a rule

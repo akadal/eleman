@@ -36,6 +36,30 @@ def log_header(when, name, title=""):
             f"# {title}{when:%Y-%m-%d} ({name})\n")
 
 
+def _append(path, data):
+    """Writes at the end of the file, whoever else is writing there.
+
+    Linux and macOS go to the end and write in one step. Windows takes two, and of two sessions between
+    them one wrote over the other's block (the first test run on Windows found it, 2026-12-26). There a
+    lock on one byte far behind the end keeps the second session waiting."""
+    with path.open("ab", buffering=0) as f:
+        far, locked = 1 << 30, False
+        if os.name == "nt":
+            import msvcrt
+            for _ in range(1000):                   # ten seconds; after that written without the lock
+                f.seek(far)
+                try:
+                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                    locked = True
+                    break
+                except OSError:
+                    time.sleep(0.01)
+        f.write(data)                               # append mode: always at the end, wherever seek() stands
+        if locked:
+            f.seek(far)
+            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 def add_block(path, header, block):
     """Adds one block to a day's file and opens the file with its header when it is new.
 
@@ -50,14 +74,13 @@ def add_block(path, header, block):
         return path
     except FileExistsError:
         old = path.read_bytes()
-    for _ in range(20):
+    for _ in range(200):
         if old:
             break
         time.sleep(0.01)                            # empty for a moment: the other session is opening it
         old = path.read_bytes()
     if old.startswith((b"---\n", b"---\r\n")):
-        with path.open("ab") as f:
-            f.write(block if old.endswith(b"\n") else b"\n" + block)
+        _append(path, block if old.endswith(b"\n") else b"\n" + block)
         return path
     # Opened by hand, without its header: what is there stays, the header goes on top.
     rest = old.removeprefix(b"\xef\xbb\xbf").strip()

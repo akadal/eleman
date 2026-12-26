@@ -36,11 +36,14 @@ class InboxAppend(CoreTest):
 
     def test_sessions_writing_at_the_same_moment_lose_nothing(self):
         tool = str(self.root / "memory/tools/inbox-append.py")
-        running = [subprocess.Popen([sys.executable, tool, "--text", f"Block number {i}."], cwd=self.root, env=ENV,
-                                    stdout=subprocess.DEVNULL) for i in range(12)]
+        many = ("import datetime, runpy, sys\ntool = runpy.run_path(sys.argv[1])\n"
+                "for i in range(40):\n    tool['append'](f'Block {sys.argv[2]}-{i}.', datetime.datetime.now())\n")
+        running = [subprocess.Popen([sys.executable, "-c", many, tool, str(n)], cwd=self.root, env=ENV)
+                   for n in range(8)]
         for p in running:
-            self.assertEqual(p.wait(60), 0)
-        self.assertEqual(sorted(map(int, re.findall(r"Block number (\d+)", self.read(LOG)))), list(range(12)))
+            self.assertEqual(p.wait(100), 0)
+        found = re.findall(r"Block (\d+)-(\d+)\.\n", self.read(LOG))
+        self.assertEqual(sorted((int(n), int(i)) for n, i in found), [(n, i) for n in range(8) for i in range(40)])
         self.assertGreen(self.lint())
 
     def test_the_name_of_the_machine(self):
