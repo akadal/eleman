@@ -115,7 +115,7 @@ def collect(base: str, target: str | None) -> dict:
     # archive file, that file is not tracked yet; without this the audit cannot see it and reads
     # the move as a loss (false red) — or worse, leaves a hole where a real loss could hide.
     if target is None:
-        for ln in git("status", "--porcelain").splitlines():
+        for ln in git("status", "--porcelain", "-uall").splitlines():      # -uall: a new folder is listed file by file
             if ln.startswith("?? "):
                 rel = ln[3:].strip().strip('"')
                 f = ROOT / rel
@@ -355,7 +355,9 @@ def check_approval(d: dict, target: str | None) -> None:
     flat = lambda t: " ".join(t.lower().replace("\u201c", '"').replace("\u201d", '"').split())  # noqa: E731
     old = flat(content(path, before))
     # A line break may be a wrapped sentence; an empty line, a heading or a list item is a real end.
+    # The end of a heading line is one too: inbox-append.py puts the first sentence right under "## 09:15".
     log = git("grep", "-h", "-e", "^", before, "--", "memory/inbox", "memory/archive/inbox")
+    log = re.sub(r"(?m)^(#{1,6}[ \t].*)$", r"\1\n", log)
     said = flat(re.sub(r"\n[ \t]*(?=\n)|\n(?=[ \t]*(?:[-*>#]|\d+[.)])[ \t>#])", " \u00b6 ", log))
 
     def whole(q):
