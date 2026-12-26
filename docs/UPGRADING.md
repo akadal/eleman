@@ -9,6 +9,9 @@ Your repository has two kinds of content, and they never overlap:
 
 Because the split is clean, upgrading is a path-scoped checkout. Nothing you have written is touched.
 
+`tests/`, `.github/` and `CHANGELOG.md` came along with the template and serve its development. An update
+does not touch them, the test workflow does not run in your copy, and you can delete all three.
+
 ## One-time setup
 
 ```bash

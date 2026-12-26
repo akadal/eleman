@@ -18,6 +18,7 @@
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-262930?style=flat-square&labelColor=0C0D10"></a>
   <img alt="stdlib only" src="https://img.shields.io/badge/dependencies-none-262930?style=flat-square&labelColor=0C0D10">
   <img alt="works with any agent" src="https://img.shields.io/badge/harness-agent--agnostic-F0A43A?style=flat-square&labelColor=0C0D10">
+  <a href="https://github.com/akadal/eleman/actions/workflows/tests.yml"><img alt="tests" src="https://img.shields.io/github/actions/workflow/status/akadal/eleman/tests.yml?branch=main&style=flat-square&label=tests&labelColor=0C0D10"></a>
   <a href="https://doi.org/10.5281/zenodo.23975338"><img alt="DOI" src="https://zenodo.org/badge/DOI/10.5281/zenodo.23975338.svg"></a>
 </p>
 
@@ -142,7 +143,10 @@ an editor, and `git log` is the audit trail.
 | [`docs/DESIGN.md`](docs/DESIGN.md) | The full design contract — every decision and why it was made |
 | [`docs/UPGRADING.md`](docs/UPGRADING.md) | Pulling mechanism improvements without touching your memory |
 
-Python 3 with the standard library. No packages, no lockfile, no build step.
+Python 3.9 or newer with the standard library, git and a POSIX shell (on Windows, the one that comes with
+Git). No packages, no lockfile, no build step. The tools that guard the memory are
+tested on Linux, macOS and Windows ([`tests/`](tests)); what changed between versions is in
+[`CHANGELOG.md`](CHANGELOG.md).
 
 ## Privacy
 

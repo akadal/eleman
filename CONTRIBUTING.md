@@ -52,14 +52,33 @@ Good contributions usually look like one of these:
 
 ## Testing a change
 
-There is no test suite; the linter *is* the test, and the memory it lints has to be real enough to
-be interesting. Set up a scratch memory core in a temporary directory, run setup against it, and
-check that `python3 memory/tools/lint.py` is green — then deliberately break the thing your change
-is supposed to catch and check that it goes red.
+```bash
+python3 -m unittest discover -s tests
+```
+
+It takes about a minute and a half and needs nothing but Python 3.9 or newer, git and a POSIX shell. Each
+test sets up a small memory core in a temporary folder from the files in your working copy and runs the
+real tools on it. The consolidation tests run the whole night, from the lock to the push; only the language
+model is replaced, by a script that plays the good and the bad distiller (`tests/test_sleep_run.py`). The
+same suite runs on Linux, macOS and Windows for every push and pull request; the tests that need a
+POSIX shell are skipped on Windows.
+
+A change to a check comes with two tests: one where it goes red on the fault it is for, and one where it
+stays green on work that only looks like the fault. A bug fix comes with the test that failed before it.
+Everything in the tests is made up, names and addresses included.
 
 If your change touches the setup interview, run it end to end at least once from an empty
 repository. Reading it and believing it works is not the same thing.
 
 ## Commit style
 
-Short, imperative subject; the body says **why**, not what. The diff already holds the what.
+Short, imperative subject; the body says **why**, not what. The diff already holds the what. A change that
+somebody using eleman would notice gets a line in [`CHANGELOG.md`](CHANGELOG.md).
+
+## Questions, bugs and who decides
+
+Open an [issue](https://github.com/akadal/eleman/issues) for a bug, a question or a proposal. For a bug, say
+which tool, which operating system and Python version, and paste the output with your own content removed.
+
+The project is maintained by Emre Akadal, who decides what is merged and writes the reason down, in the
+issue or in `docs/DESIGN.md`. It is maintained beside other work, so an answer can take a while.
