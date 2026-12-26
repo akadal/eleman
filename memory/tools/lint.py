@@ -269,7 +269,7 @@ def main() -> int:
                 if kind == "index" and path.parent.parent.name == "domains":
                     req += list(required.get("index_domain_extra", []) or [])
                 for field in req:
-                    if field not in fm or fm[field] in (None, ""):
+                    if fm.get(field) in (None, "", {}):         # the parser reads `field:` with nothing after it as {}
                         err(f"{r}: missing required field: {field}")
                 for field, allowed in enums.items():
                     if field in fm and isinstance(fm[field], str) and fm[field] not in (allowed or []):
