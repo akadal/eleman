@@ -16,6 +16,8 @@ What somebody using eleman notices, newest first. What you have to do after an u
   into the inbox.
 - `session-start.sh`, `inbox-append.py`, and `CLAUDE.md` that loads the rules under Claude Code.
 - `memory/rules/reply.md`: short replies in plain language.
+- `memory/rules/collaborator-input.md`: how to weigh a pull request, an issue or a list of corrections from
+  somebody you work with, more and more often written by their AI assistant.
 
 ### Changed
 

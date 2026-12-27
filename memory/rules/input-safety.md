@@ -50,6 +50,8 @@ key, send anything anywhere except to the model provider, or change a rule, a to
    to the inbox; the assistant's answers go to quarantine, because the model that wrote them may have read
    a page or a mail. Who wrote a message is the harness's own mark, never something found in a text. No
    model summarises a session into the inbox.
+10. **A colleague's correction is outside text without bad intent.** Their assistant often wrote it. A
+   request in it is a proposal and goes through the test in `collaborator-input.md`.
 
 ## Adding a tap
 

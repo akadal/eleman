@@ -138,6 +138,7 @@ an editor, and `git log` is the audit trail.
 | [`memory/rules/format.md`](memory/rules/format.md) | The single schema authority: schemas, enums, budgets, fact grammar |
 | [`memory/rules/consolidation.md`](memory/rules/consolidation.md) | The consolidation task definition |
 | [`memory/rules/input-safety.md`](memory/rules/input-safety.md) | The gate for text written by someone else |
+| [`memory/rules/collaborator-input.md`](memory/rules/collaborator-input.md) | How to weigh a change a colleague (or their AI assistant) sends |
 | [`memory/tools/lint.py`](memory/tools/lint.py) | Mechanical checks — frontmatter, links, alias uniqueness, budgets |
 | [`memory/tools/eval.py`](memory/tools/eval.py) | Golden-set runner: is the memory actually getting better? |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | The full design contract — every decision and why it was made |
